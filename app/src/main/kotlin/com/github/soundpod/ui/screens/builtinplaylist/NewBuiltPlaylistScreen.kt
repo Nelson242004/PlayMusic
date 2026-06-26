@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.github.core.ui.LocalAppearance
 import com.github.core.ui.favoritesIcon
+import com.github.soundpod.LocalPlayerServiceBinder
 import com.github.soundpod.R
 import com.github.soundpod.db
 import com.github.soundpod.enums.BuiltInPlaylist
@@ -70,6 +71,7 @@ fun NewBuiltInPlaylistScreen(
     onSettingsClick: () -> Unit
 ) {
     val (colorPalette) = LocalAppearance.current
+    val binder = LocalPlayerServiceBinder.current
 
     var isEditMode by remember { mutableStateOf(false) }
     var selectedUids by remember { mutableStateOf(emptySet<String>()) }
@@ -136,7 +138,12 @@ fun NewBuiltInPlaylistScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = stringResource(id = R.string.remove_from_favorites)
+                            contentDescription = stringResource(
+                                id = when (builtInPlaylist) {
+                                    BuiltInPlaylist.Favorites -> R.string.remove_from_favorites
+                                    BuiltInPlaylist.Offline -> R.string.remove_download
+                                }
+                            )
                         )
                     }
                 }
@@ -145,7 +152,15 @@ fun NewBuiltInPlaylistScreen(
                 AlertDialog(
                     onDismissRequest = { removeSongDialog = false },
                     title = {
-                        Text(text = stringResource(id = if (isEditMode) R.string.remove_from_favorites else R.string.clear_playlist))
+                        Text(
+                            text = stringResource(
+                                id = when {
+                                    builtInPlaylist == BuiltInPlaylist.Offline -> R.string.remove_download
+                                    isEditMode -> R.string.remove_from_favorites
+                                    else -> R.string.clear_playlist
+                                }
+                            )
+                        )
                     },
                     text = {
                         val dialogText = if (isEditMode) {
@@ -163,13 +178,21 @@ fun NewBuiltInPlaylistScreen(
                             onClick = {
                                 if (isEditMode) {
                                     val uidsToDelete = selectedUids.toList()
-                                    query {
-                                        db.removeSongsFromPlaylist(builtInPlaylist, uidsToDelete)
+                                    if (builtInPlaylist == BuiltInPlaylist.Offline) {
+                                        binder?.removeOffline(uidsToDelete)
+                                    } else {
+                                        query {
+                                            db.removeSongsFromPlaylist(builtInPlaylist, uidsToDelete)
+                                        }
                                     }
                                     isEditMode = false
                                     selectedUids = emptySet()
                                 } else {
-                                    query { db.clearPlaylist(builtInPlaylist) }
+                                    if (builtInPlaylist == BuiltInPlaylist.Offline) {
+                                        binder?.removeOffline(currentSongs.map { it.id })
+                                    } else {
+                                        query { db.clearPlaylist(builtInPlaylist) }
+                                    }
                                 }
                                 removeSongDialog = false
                             }
@@ -192,7 +215,7 @@ fun NewBuiltInPlaylistScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.Search,
-                    contentDescription = "Search"
+                    contentDescription = stringResource(id = R.string.search)
                 )
             }
         },

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlaylistRemove
@@ -61,6 +62,9 @@ import com.github.soundpod.models.Playlist
 import com.github.soundpod.models.Song
 import com.github.soundpod.models.SongPlaylistMap
 import com.github.soundpod.query
+import com.github.soundpod.service.OfflineDownloadStatus
+import com.github.soundpod.utils.isLocalMediaId
+import com.github.soundpod.utils.isOnlineDownloadCached
 import com.github.soundpod.transaction
 import com.github.soundpod.ui.items.MediaSongItem
 import com.github.soundpod.utils.addNext
@@ -168,6 +172,8 @@ fun NonQueuedMediaItemMenu(
         },
         onPlayNext = { binder?.player?.addNext(mediaItem) },
         onEnqueue = { binder?.player?.enqueue(mediaItem) },
+        onDownloadOffline = { binder?.downloadOffline(mediaItem) },
+        onRemoveOffline = { binder?.removeOffline(mediaItem.mediaId) },
         onRemoveFromPlaylist = onRemoveFromPlaylist,
         onHideFromDatabase = onHideFromDatabase,
         onRemoveFromQuickPicks = onRemoveFromQuickPicks,
@@ -209,6 +215,8 @@ fun BaseMediaItemMenu(
     onStartRadio: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onEnqueue: (() -> Unit)? = null,
+    onDownloadOffline: (() -> Unit)? = null,
+    onRemoveOffline: (() -> Unit)? = null,
     onRemoveFromQueue: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
     onHideFromDatabase: (() -> Unit)? = null,
@@ -225,6 +233,8 @@ fun BaseMediaItemMenu(
         onStartRadio = onStartRadio,
         onPlayNext = onPlayNext,
         onEnqueue = onEnqueue,
+        onDownloadOffline = onDownloadOffline,
+        onRemoveOffline = onRemoveOffline,
         onHideFromDatabase = onHideFromDatabase,
         onRemoveFromQueue = onRemoveFromQueue,
         onRemoveFromPlaylist = onRemoveFromPlaylist,
@@ -267,6 +277,8 @@ fun MediaItemMenu(
     onStartRadio: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onEnqueue: (() -> Unit)? = null,
+    onDownloadOffline: (() -> Unit)? = null,
+    onRemoveOffline: (() -> Unit)? = null,
     onHideFromDatabase: (() -> Unit)? = null,
     onRemoveFromQueue: (() -> Unit)? = null,
     onRemoveFromPlaylist: (() -> Unit)? = null,
@@ -276,8 +288,8 @@ fun MediaItemMenu(
     onRemoveFromQuickPicks: (() -> Unit)? = null,
     onShare: () -> Unit
 ) {
-    val binder = LocalPlayerServiceBinder.current
-    binder?.player ?: return
+    val binder = LocalPlayerServiceBinder.current ?: return
+    val offlineDownloadStates by binder.offlineDownloadStates.collectAsState()
 
     val density = LocalDensity.current
 
@@ -310,6 +322,26 @@ fun MediaItemMenu(
     var likedAt by remember {
         mutableStateOf<Long?>(null)
     }
+
+    val offlineDownload by remember(mediaItem.mediaId) {
+        db.offlineDownload(mediaItem.mediaId)
+    }.collectAsState(initial = null, context = Dispatchers.IO)
+
+    val offlineStatus = offlineDownloadStates[mediaItem.mediaId]
+    val isLocalMedia = mediaItem.mediaId.isLocalMediaId()
+    val cachedOfflineDownload = offlineDownload?.let {
+        isOnlineDownloadCached(binder.offlineCache, mediaItem.mediaId, it.contentLength) ||
+                isOnlineDownloadCached(binder.cache, mediaItem.mediaId, it.contentLength)
+    } == true
+    val isMissingOfflineDownload = offlineDownload != null &&
+            !cachedOfflineDownload &&
+            offlineStatus !is OfflineDownloadStatus.Downloading
+    val isDownloaded = isLocalMedia ||
+            cachedOfflineDownload ||
+            offlineStatus == OfflineDownloadStatus.Downloaded
+    val downloadProgressText = (offlineStatus as? OfflineDownloadStatus.Downloading)
+        ?.progress
+        ?.let { "${(it * 100).toInt()}%" }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -498,6 +530,52 @@ fun MediaItemMenu(
                             )
                         }
                     )
+                }
+
+                when {
+                    offlineStatus is OfflineDownloadStatus.Downloading -> {
+                        MenuEntry(
+                            icon = Icons.Outlined.Download,
+                            text = stringResource(id = R.string.downloading),
+                            secondaryText = downloadProgressText,
+                            enabled = false,
+                            onClick = {}
+                        )
+                    }
+
+                    isLocalMedia -> {
+                        MenuEntry(
+                            icon = Icons.Outlined.Download,
+                            text = stringResource(id = R.string.downloaded),
+                            enabled = false,
+                            onClick = {}
+                        )
+                    }
+
+                    isDownloaded && onRemoveOffline != null -> {
+                        MenuEntry(
+                            icon = Icons.Outlined.Delete,
+                            text = stringResource(id = R.string.remove_download),
+                            secondaryText = stringResource(id = R.string.downloaded),
+                            onClick = {
+                                onDismiss()
+                                onRemoveOffline()
+                            }
+                        )
+                    }
+
+                    onDownloadOffline != null -> {
+                        MenuEntry(
+                            icon = Icons.Outlined.Download,
+                            text = stringResource(id = R.string.download_for_offline),
+                            secondaryText = if (offlineStatus == OfflineDownloadStatus.Error || isMissingOfflineDownload) {
+                                stringResource(id = R.string.download_failed)
+                            } else null,
+                            onClick = {
+                                onDownloadOffline()
+                            }
+                        )
+                    }
                 }
 
                 onGoToAlbum?.let { onGoToAlbum ->

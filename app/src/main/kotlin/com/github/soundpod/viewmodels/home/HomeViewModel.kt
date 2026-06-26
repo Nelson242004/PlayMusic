@@ -6,7 +6,7 @@ import com.github.soundpod.R
 class HomeViewModel : ViewModel() {
     val tabs = listOf(
         R.string.home,
-        R.string.songs,
+        R.string.local,
         R.string.artists,
         R.string.albums,
         R.string.playlists

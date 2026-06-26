@@ -6,6 +6,7 @@ import android.Manifest
 import android.content.ComponentName
 import android.content.Intent
 import android.content.ServiceConnection
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -16,7 +17,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -57,7 +57,6 @@ import androidx.work.WorkManager
 import com.github.innertube.Innertube
 import com.github.innertube.requests.playlistPage
 import com.github.innertube.requests.song
-import com.github.soundpod.enums.AppThemeColor
 import com.github.soundpod.models.LocalMenuState
 import com.github.soundpod.service.PlayerService
 import com.github.soundpod.github.UpdateCheckWorker
@@ -66,11 +65,10 @@ import com.github.soundpod.ui.navigation.Routes
 import com.github.soundpod.ui.navigation.SettingsDestinations
 import com.github.soundpod.ui.screens.player.SharedPlayer
 import com.github.soundpod.ui.styling.AppTheme
-import com.github.soundpod.utils.appTheme
+import com.github.soundpod.ui.styling.rememberPlayMusicThemeSettings
 import com.github.soundpod.utils.asMediaItem
 import com.github.soundpod.utils.forcePlay
 import com.github.soundpod.utils.intent
-import com.github.soundpod.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -150,18 +148,26 @@ class MainActivity : ComponentActivity() {
                 skipHiddenState = true
             )
 
-            val appTheme by rememberPreference(appTheme, AppThemeColor.System)
+            val themeSettings = rememberPlayMusicThemeSettings()
+            var currentArtworkBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
-            val darkTheme = when (appTheme) {
-                AppThemeColor.System -> isSystemInDarkTheme()
-                AppThemeColor.Dark -> true
-                AppThemeColor.Light -> false
+            DisposableEffect(binder, themeSettings.useDynamicArtworkColors) {
+                if (themeSettings.useDynamicArtworkColors) {
+                    binder?.artworkBitmapProvider?.listener = { bitmap ->
+                        currentArtworkBitmap = bitmap
+                    }
+                } else {
+                    currentArtworkBitmap = null
+                }
+                onDispose {
+                    binder?.artworkBitmapProvider?.listener = null
+                }
             }
 
-            LaunchedEffect(darkTheme) {
+            LaunchedEffect(themeSettings.darkTheme) {
                 enableEdgeToEdge(
-                    statusBarStyle = if (darkTheme) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-                    navigationBarStyle = if (darkTheme) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    statusBarStyle = if (themeSettings.darkTheme) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                    navigationBarStyle = if (themeSettings.darkTheme) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     window.isNavigationBarContrastEnforced = false
@@ -169,9 +175,13 @@ class MainActivity : ComponentActivity() {
             }
 
             AppTheme(
-                darkTheme = darkTheme,
-                usePureBlack = false,
+                darkTheme = themeSettings.darkTheme,
+                usePureBlack = themeSettings.darkness != com.github.core.ui.Darkness.Normal,
                 useMaterialNeutral = false,
+                colorSource = themeSettings.colorSource,
+                darkness = themeSettings.darkness,
+                presetAccentColor = themeSettings.presetAccentColor,
+                sampleBitmap = currentArtworkBitmap.takeIf { themeSettings.useDynamicArtworkColors },
             ) {
                 Box(
                     modifier = Modifier.fillMaxSize()

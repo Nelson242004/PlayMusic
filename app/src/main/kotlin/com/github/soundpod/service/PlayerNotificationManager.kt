@@ -41,6 +41,7 @@ class PlayerNotificationManager(
             addAction(Action.pause.value)
             addAction(Action.next.value)
             addAction(Action.previous.value)
+            addAction(Action.shuffle.value)
         }
         ContextCompat.registerReceiver(
             context,
@@ -159,6 +160,7 @@ private value class Action(val value: String) {
         val play = Action("com.github.soundpod.play")
         val next = Action("com.github.soundpod.next")
         val previous = Action("com.github.soundpod.previous")
+        val shuffle = Action("com.github.soundpod.shuffle")
     }
 }
 
@@ -172,6 +174,7 @@ private class NotificationActionReceiver(
             Action.play.value -> onPlay()
             Action.next.value -> player.forceSeekToNext()
             Action.previous.value -> player.forceSeekToPrevious()
+            Action.shuffle.value -> player.shuffleModeEnabled = !player.shuffleModeEnabled
         }
     }
 }

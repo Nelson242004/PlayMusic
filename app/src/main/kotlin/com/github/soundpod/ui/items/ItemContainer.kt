@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -42,6 +43,7 @@ import coil3.compose.AsyncImage
 import com.github.innertube.Innertube
 import com.github.soundpod.R
 import com.github.soundpod.models.Song
+import com.github.soundpod.ui.components.OfflineDownloadIndicator
 import com.github.soundpod.ui.components.TextPlaceholder
 import com.github.soundpod.ui.styling.px
 import com.github.soundpod.ui.styling.shimmer
@@ -204,7 +206,7 @@ fun ListItemContainer(
                 IconButton(onClick = onLongClick) {
                     Icon(
                         imageVector = Icons.Outlined.MoreVert,
-                        contentDescription = "More options"
+                        contentDescription = stringResource(id = R.string.more_options)
                     )
                 }
             }
@@ -271,6 +273,10 @@ fun SongItem(
                                 .fillMaxSize()
                                 .clip(MaterialTheme.shapes.medium)
                         )
+                        OfflineDownloadIndicator(
+                            mediaId = song.key,
+                            modifier = Modifier.align(Alignment.BottomEnd)
+                        )
                         onThumbnailContent?.invoke(this)
                     } else {
                         thumbnailContent()
@@ -321,6 +327,10 @@ fun LocalSongItem(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(MaterialTheme.shapes.medium)
+                        )
+                        OfflineDownloadIndicator(
+                            mediaId = song.id,
+                            modifier = Modifier.align(Alignment.BottomEnd)
                         )
                         onThumbnailContent?.invoke(this)
                     } else {
@@ -378,6 +388,10 @@ fun MediaSongItem(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(MaterialTheme.shapes.medium)
+                        )
+                        OfflineDownloadIndicator(
+                            mediaId = song.mediaId,
+                            modifier = Modifier.align(Alignment.BottomEnd)
                         )
                         onThumbnailContent?.invoke(this)
                     } else {

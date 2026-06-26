@@ -117,7 +117,12 @@ class PlayerViewModel(
             player.pause()
         } else {
             when (player.playbackState) {
-                Player.STATE_IDLE -> player.prepare()
+                Player.STATE_IDLE -> {
+                    if (player.playerError != null && player.currentMediaItem != null) {
+                        player.seekTo(player.currentMediaItemIndex, player.currentPosition.coerceAtLeast(0L))
+                    }
+                    player.prepare()
+                }
                 Player.STATE_ENDED -> player.seekToDefaultPosition(0)
                 Player.STATE_BUFFERING,
                 Player.STATE_READY -> { /* Already prepared, just play */ }
@@ -128,6 +133,12 @@ class PlayerViewModel(
 
     fun seekTo(positionMs: Long) {
         player.seekTo(positionMs)
+        _uiState.update {
+            it.copy(
+                currentPositionMs = positionMs,
+                durationMs = player.duration.coerceAtLeast(0L)
+            )
+        }
     }
 
     fun skipToNext() {

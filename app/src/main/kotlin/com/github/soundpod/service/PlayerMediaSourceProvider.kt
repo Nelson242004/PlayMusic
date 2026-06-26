@@ -18,6 +18,8 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
 import com.github.soundpod.db
 import com.github.soundpod.query
+import com.github.soundpod.utils.isLocalMediaId
+import com.github.soundpod.utils.isOnlineDownloadCached
 import com.github.soundpod.utils.pauseSongCacheKey
 import com.github.soundpod.utils.preferences
 import org.schabi.newpipe.extractor.ServiceList
@@ -30,7 +32,8 @@ import kotlin.concurrent.withLock
 @UnstableApi
 class PlayerMediaSourceProvider(
     private val context: Context,
-    private val cacheManager: PlayerCacheManager
+    private val cacheManager: PlayerCacheManager,
+    private val offlineCacheManager: OfflineCacheManager
 ) {
     private val urlCache = ConcurrentHashMap<String, Pair<Uri, Long>>()
     private val resolutionLocks = ConcurrentHashMap<String, ReentrantLock>()
@@ -56,7 +59,7 @@ class PlayerMediaSourceProvider(
                 .setUserAgent(DEFAULT_USER_AGENT)
         )
 
-        return DataSource.Factory {
+        val streamingCacheFactory = DataSource.Factory {
             val pauseSongCache = context.preferences.getBoolean(pauseSongCacheKey, false)
 
             val cacheFactory = CacheDataSource.Factory()
@@ -70,14 +73,26 @@ class PlayerMediaSourceProvider(
             }
             cacheFactory.createDataSource()
         }
+
+        return DataSource.Factory {
+            CacheDataSource.Factory()
+                .setCache(offlineCacheManager.cache)
+                .setCacheWriteDataSinkFactory(null)
+                .setUpstreamDataSourceFactory(streamingCacheFactory)
+                .createDataSource()
+        }
     }
 
     private fun createDataSourceFactory(): DataSource.Factory {
         return ResolvingDataSource.Factory(createCacheDataSource()) { dataSpec ->
             val videoId = dataSpec.key ?: throw java.io.IOException("A key must be set")
-            if (videoId.startsWith("content://") || videoId.startsWith("file://")) {
-                dataSpec
-            } else if (cacheManager.cache.isCached(videoId, dataSpec.position, 100 * 1024L)) {
+            val format = db.formatOnce(videoId)
+            val offlineDownload = db.offlineDownloadOnce(videoId)
+
+            if (videoId.isLocalMediaId() ||
+                isOnlineDownloadCached(offlineCacheManager.cache, videoId, offlineDownload?.contentLength) ||
+                isOnlineDownloadCached(cacheManager.cache, videoId, format)
+            ) {
                 dataSpec
             } else {
                 val uri = resolveUrl(videoId)
@@ -86,11 +101,12 @@ class PlayerMediaSourceProvider(
         }
     }
 
-    fun resolveUrl(videoId: String): Uri {
+    fun resolveUrl(videoId: String, preferHighQuality: Boolean = true): Uri {
+        val cacheKey = "$videoId:${if (preferHighQuality) "high" else "standard"}"
         val lock = resolutionLocks.getOrPut(videoId) { ReentrantLock() }
         
         lock.withLock {
-            val cachedEntry = urlCache[videoId]
+            val cachedEntry = urlCache[cacheKey]
             val currentTime = System.currentTimeMillis()
 
             if (cachedEntry != null && (currentTime - cachedEntry.second) < CACHE_EXPIRATION_MS) {
@@ -104,7 +120,12 @@ class PlayerMediaSourceProvider(
                 val audioStreams = streamExtractor.audioStreams
                 val videoStreams = streamExtractor.videoStreams
 
-                val bestAudio = audioStreams.maxByOrNull { it.averageBitrate }
+                val bestAudio = if (preferHighQuality) {
+                    audioStreams.maxByOrNull { it.averageBitrate }
+                } else {
+                    audioStreams.filter { it.averageBitrate > 0 }.minByOrNull { it.averageBitrate }
+                        ?: audioStreams.firstOrNull()
+                }
                     ?: videoStreams.maxByOrNull { it.bitrate }
                     ?: audioStreams.firstOrNull()
                     ?: videoStreams.firstOrNull()
@@ -120,6 +141,7 @@ class PlayerMediaSourceProvider(
 
                 query {
                     db.insert(song)
+                    val existingFormat = db.formatOnce(videoId)
                     db.insert(
                         com.github.soundpod.models.Format(
                             songId = videoId,
@@ -134,9 +156,9 @@ class PlayerMediaSourceProvider(
                                 is VideoStream -> bestAudio.bitrate.toLong()
                                 else -> -1L
                             },
-                            loudnessDb = null,
-                            contentLength = null,
-                            lastModified = null
+                            loudnessDb = existingFormat?.loudnessDb,
+                            contentLength = existingFormat?.contentLength,
+                            lastModified = existingFormat?.lastModified
                         )
                     )
                 }
@@ -146,13 +168,21 @@ class PlayerMediaSourceProvider(
 
             val rawUrl = urlResult.getOrThrow()
             val newUri = rawUrl.toUri()
-            urlCache[videoId] = Pair(newUri, System.currentTimeMillis())
+            urlCache[cacheKey] = Pair(newUri, System.currentTimeMillis())
             
             // Clean up the lock map to prevent leaks
             resolutionLocks.remove(videoId)
             
             return newUri
         }
+    }
+
+    fun invalidateResolvedUrl(videoId: String?) {
+        if (videoId == null) {
+            urlCache.clear()
+            return
+        }
+        urlCache.keys.filter { it == videoId || it.startsWith("$videoId:") }.forEach(urlCache::remove)
     }
 }
 @UnstableApi
@@ -163,12 +193,17 @@ private class YouTube403ErrorPolicy(
     override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
         val exception = loadErrorInfo.exception
 
-        if (exception is HttpDataSource.InvalidResponseCodeException && exception.responseCode == 403) {
+        if (exception is HttpDataSource.InvalidResponseCodeException &&
+            exception.responseCode in STALE_STREAM_RESPONSE_CODES
+        ) {
             val videoId = loadErrorInfo.loadEventInfo.dataSpec.key
-            Log.w("SoundPod-Debug", "Hit a 403 Forbidden for $videoId! Evicting URL cache and retrying...")
+            Log.w(
+                "PlayMusic-Playback",
+                "Hit HTTP ${exception.responseCode} for $videoId. Evicting URL cache and retrying..."
+            )
             
             if (videoId != null) {
-                urlCache.remove(videoId)
+                urlCache.keys.filter { it == videoId || it.startsWith("$videoId:") }.forEach(urlCache::remove)
             } else {
                 urlCache.clear()
             }
@@ -176,5 +211,9 @@ private class YouTube403ErrorPolicy(
         }
 
         return super.getRetryDelayMsFor(loadErrorInfo)
+    }
+
+    private companion object {
+        val STALE_STREAM_RESPONSE_CODES = setOf(401, 403, 404, 410, 416)
     }
 }

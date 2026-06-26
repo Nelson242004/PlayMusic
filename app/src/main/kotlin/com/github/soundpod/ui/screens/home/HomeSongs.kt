@@ -9,20 +9,18 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +48,7 @@ import com.github.soundpod.enums.SongSortBy
 import com.github.soundpod.enums.SortOrder
 import com.github.soundpod.models.LocalMenuState
 import com.github.soundpod.models.Song
+import com.github.soundpod.ui.components.EmptyState
 import com.github.soundpod.ui.components.InHistoryMediaItemMenu
 import com.github.soundpod.ui.components.SortingHeader
 import com.github.soundpod.ui.items.LocalSongItem
@@ -111,24 +110,19 @@ fun HomeSongs(
     }
 
     if (!isPermissionGranted) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(bottom = playerPadding),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+            contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = stringResource(R.string.audio_permission_denied),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.padding(horizontal = 32.dp)
+            EmptyState(
+                icon = Icons.Outlined.MusicNote,
+                title = R.string.audio_permission,
+                description = R.string.audio_permission_denied,
+                actionText = R.string.grant_permission,
+                onActionClick = { launcher.launch(permission) }
             )
-            Spacer(modifier = Modifier.height(16.dp))
-            Button(onClick = { launcher.launch(permission) }) {
-                Text(text = stringResource(R.string.grant_permission))
-            }
         }
     } else if (viewModel.items.isEmpty()) {
         Box(
@@ -137,11 +131,10 @@ fun HomeSongs(
                 .padding(bottom = playerPadding),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = stringResource(R.string.no_songs_found),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.secondary
+            EmptyState(
+                icon = Icons.Outlined.LibraryMusic,
+                title = R.string.no_local_songs_title,
+                description = R.string.no_local_songs_description
             )
         }
     } else {

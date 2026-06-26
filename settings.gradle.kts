@@ -19,7 +19,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "SoundPod"
+rootProject.name = "PlayMusic"
 
 // Modules
 include(":app")

@@ -5,6 +5,7 @@ package com.github.soundpod.ui.screens.settings
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
@@ -14,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -33,7 +35,6 @@ import com.github.soundpod.ui.common.IconSource
 import com.github.soundpod.ui.common.UpdateStatus
 import com.github.soundpod.ui.components.SettingsCard
 import com.github.soundpod.ui.components.SwitchSetting
-import com.github.soundpod.ui.styling.Dimensions
 import com.github.soundpod.viewmodels.AboutViewModel
 
 @Composable
@@ -69,44 +70,89 @@ fun AboutSettingsContent(
             .fillMaxWidth()
             .padding(top = 8.dp, bottom = 16.dp)
     ) {
-        Icon(
-            painter = painterResource(id = R.drawable.app_icon),
-            contentDescription = null,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .width(125.dp)
-                .aspectRatio(1f),
-            tint = LocalAppearance.current.colorPalette.text
-        )
+        val (colorPalette) = LocalAppearance.current
 
-        Text(
-            text = stringResource(id = R.string.app_name),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            textAlign = TextAlign.Center
-        )
-
-        if (updateStatus is UpdateStatus.Available) {
-            Text(
-                text = stringResource(id = R.string.new_version_available),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
+        SettingsCard {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
-                textAlign = TextAlign.Center
-            )
-        } else {
-            Text(
-                text = "Version ${viewModel.currentVersion}",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                textAlign = TextAlign.Center
-            )
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Surface(
+                    modifier = Modifier.size(132.dp),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.penguin_policode),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .padding(20.dp)
+                            .clip(MaterialTheme.shapes.extraLarge)
+                    )
+                }
+
+                Text(
+                    text = stringResource(id = R.string.app_name),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp),
+                    textAlign = TextAlign.Center
+                )
+
+                Text(
+                    text = stringResource(id = R.string.version, viewModel.currentVersion),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorPalette.text.copy(alpha = 0.72f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    textAlign = TextAlign.Center
+                )
+
+                Text(
+                    text = stringResource(id = R.string.playmusic_by_policode),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 22.dp),
+                    textAlign = TextAlign.Center
+                )
+
+                Text(
+                    text = stringResource(id = R.string.policode_about_description),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorPalette.text.copy(alpha = 0.72f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    textAlign = TextAlign.Center
+                )
+
+                Button(
+                    onClick = { uriHandler.openUri(POLICODE_URL) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 22.dp),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Text(text = stringResource(id = R.string.visit_policode))
+                }
+
+                OutlinedButton(
+                    onClick = { uriHandler.openUri(F_DROID_URL) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Text(text = stringResource(id = R.string.view_on_f_droid))
+                }
+            }
         }
 
         if (BuildConfig.ENABLE_UPDATER) {
@@ -117,79 +163,8 @@ fun AboutSettingsContent(
             )
         }
 
-        Spacer(modifier = Modifier.height(Dimensions.spacer + 8.dp))
-
-        SettingsCard {
-            SettingsColumn(
-                icon = IconSource.Icon(painterResource(id = R.drawable.github)),
-                title = stringResource(id = R.string.source_code),
-                onClick = { uriHandler.openUri("https://github.com/arunnechully/SoundPod") },
-            )
-            SettingsColumn(
-                icon = IconSource.Icon(painterResource(id = R.drawable.idea)),
-                title = stringResource(id = R.string.suggest_an_idea),
-                onClick = { uriHandler.openUri("https://github.com/arunnechully/SoundPod/issues/new") },
-            )
-            SettingsColumn(
-                icon = IconSource.Icon(painterResource(id = R.drawable.bug)),
-                title = stringResource(id = R.string.report_a_bug),
-                onClick = { uriHandler.openUri("https://github.com/arunnechully/SoundPod/issues/new") },
-            )
-        }
-
-        val (colorPalette) = LocalAppearance.current
-
-        if (!BuildConfig.ENABLE_UPDATER) {
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(
-                text = stringResource(id = R.string.distribution_info),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.ExtraBold,
-                color = colorPalette.text.copy(alpha = 0.7f)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            SettingsCard {
-                Column(
-                    modifier = Modifier
-                        .padding(24.dp)
-                        .fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.f_droid),
-                        contentDescription = null,
-                        modifier = Modifier.size(56.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Text(
-                        text = stringResource(id = R.string.f_droid_build),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-
-                    Text(
-                        text = stringResource(id = R.string.updates_handled_by_fdroid),
-                        style = MaterialTheme.typography.bodyMedium,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp, bottom = 20.dp)
-                    )
-                    Button(
-                        onClick = { uriHandler.openUri("https://f-droid.org/packages/com.github.soundpod") },
-                        modifier = Modifier.fillMaxWidth(0.5f),
-                        shape = MaterialTheme.shapes.large,
-                    ) {
-                        Text(text = stringResource(id = R.string.view_on_f_droid))
-                    }
-                }
-            }
-        }
-
         if (BuildConfig.ENABLE_UPDATER) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             SettingsCard {
                 SwitchSetting(
                     icon = IconSource.Vector(Icons.Default.Update),
@@ -248,3 +223,6 @@ fun AboutSettingsContent(
         )
     }
 }
+
+private const val POLICODE_URL = "https://policode.netlify.app"
+private const val F_DROID_URL = "https://f-droid.org/packages/com.github.soundpod"

@@ -111,7 +111,7 @@ fun NewLocalPlaylistScreen1 (
             ) {
                 Icon(
                     imageVector = Icons.Default.Search,
-                    contentDescription = "Search"
+                    contentDescription = stringResource(id = R.string.search)
                 )
             }
         },

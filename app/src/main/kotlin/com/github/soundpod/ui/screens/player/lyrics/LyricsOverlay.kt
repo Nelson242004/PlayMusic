@@ -11,16 +11,29 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lyrics
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Sync
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -36,6 +49,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -44,10 +58,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.MediaMetadata
 import com.github.core.ui.LocalAppearance
+import com.github.soundpod.R
+import com.github.soundpod.service.LyricsTranslationLanguage
+import com.github.soundpod.service.LyricsTranslationManager
+import com.github.soundpod.service.LyricsTranslationStatus
 import com.github.soundpod.ui.appearance.LoadingAnimation
+import com.github.soundpod.ui.components.EmptyState
 import com.github.soundpod.ui.components.Overlay
 import com.github.soundpod.utils.LyricsData
+import com.github.soundpod.utils.lyricsSyncOffsetMsKey
+import com.github.soundpod.utils.rememberPreference
 import com.github.soundpod.viewmodels.LyricsViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -65,10 +87,28 @@ fun LyricsOverlay(
 
     val (colorPalette) = LocalAppearance.current
     val lyricsData by viewModel.lyricsData.collectAsStateWithLifecycle()
+    val rawLyrics by viewModel.rawLyrics.collectAsStateWithLifecycle()
+    val currentTranslation by viewModel.currentTranslation.collectAsStateWithLifecycle()
+    val selectedTranslationLanguage by viewModel.selectedTranslationLanguage.collectAsStateWithLifecycle()
+    val showTranslation by viewModel.showTranslation.collectAsStateWithLifecycle()
+    val translationStatus by viewModel.translationStatus.collectAsStateWithLifecycle()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
+    var lyricsOffsetMs by rememberPreference(lyricsSyncOffsetMsKey, 0f)
+    var showLanguageDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(mediaId) {
         viewModel.loadLyrics(mediaId)
+    }
+
+    if (showLanguageDialog) {
+        LyricsLanguageDialog(
+            selectedLanguage = selectedTranslationLanguage,
+            onSelectLanguage = { language ->
+                viewModel.selectTranslationLanguage(language)
+                showLanguageDialog = false
+            },
+            onDismiss = { showLanguageDialog = false }
+        )
     }
 
     Overlay(
@@ -76,16 +116,38 @@ fun LyricsOverlay(
         lazyListState = lazyListState,
         enableScrollbar = false,
         headerContent = {
-            Text(
-                text = mediaMetadata?.title?.toString() ?: "Lyrics",
-                style = MaterialTheme.typography.titleMedium,
-                color = colorPalette.text,
-                fontWeight = FontWeight.ExtraBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 20.dp, bottom = 12.dp),
-                maxLines = 1
+            LyricsHeader(
+                title = mediaMetadata?.title?.toString() ?: stringResource(R.string.lyrics),
+                stateLabel = when {
+                    isLoading -> stringResource(R.string.loading)
+                    lyricsData is LyricsData.Synced -> stringResource(R.string.synced_lyrics_status)
+                    lyricsData is LyricsData.Unsynced -> stringResource(R.string.unsynced_lyrics_status)
+                    else -> stringResource(R.string.no_lyrics_status)
+                },
+                offsetMs = lyricsOffsetMs.toLong(),
+                selectedTranslationLanguage = selectedTranslationLanguage,
+                translationStatus = translationStatus,
+                showTranslation = showTranslation,
+                canTranslate = rawLyrics?.let { !it.fixed.isNullOrBlank() || !it.synced.isNullOrBlank() } == true,
+                hasTranslation = currentTranslation != null,
+                onDecreaseOffset = { lyricsOffsetMs = (lyricsOffsetMs - 500f).coerceAtLeast(-10_000f) },
+                onIncreaseOffset = { lyricsOffsetMs = (lyricsOffsetMs + 500f).coerceAtMost(10_000f) },
+                onResetSync = {
+                    lyricsOffsetMs = 0f
+                    coroutineScope.launch {
+                        val currentLyrics = lyricsData as? LyricsData.Synced
+                        val activeIndex = currentLyrics?.lines?.let {
+                            viewModel.getActiveIndex(currentPositionMs, it, 0L)
+                        } ?: -1
+                        if (activeIndex >= 0) {
+                            lazyListState.animateScrollToItem(activeIndex, 0)
+                        }
+                    }
+                },
+                onChooseLanguage = { showLanguageDialog = true },
+                onTranslate = { viewModel.translateCurrentLyrics() },
+                onToggleTranslation = { viewModel.toggleTranslation() },
+                showSyncControls = lyricsData is LyricsData.Synced
             )
         }
     ) {
@@ -96,33 +158,39 @@ fun LyricsOverlay(
         } else {
             when (val currentLyrics = lyricsData) {
                 is LyricsData.Synced -> {
-                    // NEW: State to track if we are in immersive auto-scroll mode or "free read" mode
-                    var isSyncedMode by remember { mutableStateOf(true) }
+                    var isSyncedMode by remember(mediaId, currentLyrics.lines) { mutableStateOf(true) }
+                    var isAutoScrolling by remember(mediaId, currentLyrics.lines) { mutableStateOf(false) }
 
-                    val activeIndex by remember(currentPositionMs, currentLyrics.lines) {
+                    val activeIndex by remember(currentPositionMs, currentLyrics.lines, lyricsOffsetMs) {
                         derivedStateOf {
-                            viewModel.getActiveIndex(currentPositionMs, currentLyrics.lines)
+                            viewModel.getActiveIndex(
+                                position = currentPositionMs,
+                                lines = currentLyrics.lines,
+                                offsetMs = lyricsOffsetMs.toLong()
+                            )
                         }
                     }
 
-                    // PRO UX: If the user manually scrolls the list, instantly disable synced mode
                     val isScrolling by remember { derivedStateOf { lazyListState.isScrollInProgress } }
                     LaunchedEffect(isScrolling) {
-                        if (isScrolling) {
+                        if (isScrolling && !isAutoScrolling) {
                             isSyncedMode = false
                         }
                     }
 
-                    // NEW: Update LaunchedEffect to only auto-scroll when isSyncedMode is true
                     LaunchedEffect(activeIndex, isSyncedMode) {
                         if (isSyncedMode && activeIndex >= 0) {
-                            if (!lazyListState.isScrollInProgress) {
-                                coroutineScope.launch {
+                            isAutoScrolling = true
+                            try {
+                                runCatching {
                                     lazyListState.animateScrollToItem(
                                         index = activeIndex,
                                         scrollOffset = 0
                                     )
                                 }
+                            } finally {
+                                delay(120)
+                                isAutoScrolling = false
                             }
                         }
                     }
@@ -130,10 +198,9 @@ fun LyricsOverlay(
                     BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxSize()
-                            // NEW: Tap anywhere in the empty space to toggle modes
                             .pointerInput(Unit) {
                                 detectTapGestures(
-                                    onTap = { isSyncedMode = !isSyncedMode }
+                                    onTap = { isSyncedMode = true }
                                 )
                             }
                     ) {
@@ -159,7 +226,7 @@ fun LyricsOverlay(
                                 )
 
                                 val scale by animateFloatAsState(
-                                    targetValue = if (isActive) 1.15f else 1.0f,
+                                    targetValue = if (isActive && isSyncedMode) 1.1f else 1.0f,
                                     animationSpec = spring(
                                         dampingRatio = Spring.DampingRatioLowBouncy,
                                         stiffness = Spring.StiffnessLow
@@ -167,7 +234,6 @@ fun LyricsOverlay(
                                     label = "scale"
                                 )
 
-                                // NEW: Dynamically drop the blur to 0f if they tap out of sync mode
                                 val blurRadius by animateFloatAsState(
                                     targetValue = when {
                                         !isSyncedMode -> 0f
@@ -180,7 +246,6 @@ fun LyricsOverlay(
                                     label = "blur"
                                 )
 
-                                // NEW: Dynamically raise the alpha of all lines so they can actually read them
                                 val alpha by animateFloatAsState(
                                     targetValue = when {
                                         !isSyncedMode -> if (isActive) 1f else 0.5f
@@ -199,12 +264,14 @@ fun LyricsOverlay(
                                     fontSize = 26.sp,
                                     fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.Bold,
                                     lineHeight = 36.sp,
+                                    textAlign = TextAlign.Center,
                                     modifier = Modifier
-                                        .fillMaxWidth(0.85f)
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp)
                                         .graphicsLayer {
                                             scaleX = scale
                                             scaleY = scale
-                                            transformOrigin = TransformOrigin(0f, 0.5f)
+                                            transformOrigin = TransformOrigin.Center
                                         }
                                         .alpha(alpha)
                                         .blur(blurRadius.dp)
@@ -241,14 +308,166 @@ fun LyricsOverlay(
 
                 LyricsData.None -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = "No lyrics found",
-                            color = colorPalette.textDisabled,
-                            fontSize = 16.sp
+                        EmptyState(
+                            icon = Icons.Outlined.Lyrics,
+                            title = R.string.no_lyrics_found,
+                            description = R.string.no_lyrics_description
                         )
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun LyricsHeader(
+    title: String,
+    stateLabel: String,
+    offsetMs: Long,
+    selectedTranslationLanguage: LyricsTranslationLanguage,
+    translationStatus: LyricsTranslationStatus,
+    showTranslation: Boolean,
+    canTranslate: Boolean,
+    hasTranslation: Boolean,
+    onDecreaseOffset: () -> Unit,
+    onIncreaseOffset: () -> Unit,
+    onResetSync: () -> Unit,
+    onChooseLanguage: () -> Unit,
+    onTranslate: () -> Unit,
+    onToggleTranslation: () -> Unit,
+    showSyncControls: Boolean
+) {
+    val (colorPalette) = LocalAppearance.current
+
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        color = colorPalette.text,
+        fontWeight = FontWeight.ExtraBold,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 18.dp),
+        maxLines = 1
+    )
+
+    Text(
+        text = buildString {
+            append(stateLabel)
+            if (showSyncControls) append(" · ${formatLyricsOffset(offsetMs)}")
+            translationStatus.label()?.let { append(" · $it") }
+        },
+        style = MaterialTheme.typography.labelMedium,
+        color = colorPalette.textDisabled,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp)
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (showSyncControls) {
+            IconButton(onClick = onDecreaseOffset) {
+                Icon(
+                    imageVector = Icons.Outlined.Remove,
+                    contentDescription = stringResource(R.string.lyrics_offset_later),
+                    tint = colorPalette.text
+                )
+            }
+            IconButton(onClick = onResetSync) {
+                Icon(
+                    imageVector = Icons.Outlined.Sync,
+                    contentDescription = stringResource(R.string.resync_lyrics),
+                    tint = colorPalette.text
+                )
+            }
+            IconButton(onClick = onIncreaseOffset) {
+                Icon(
+                    imageVector = Icons.Outlined.Add,
+                    contentDescription = stringResource(R.string.lyrics_offset_earlier),
+                    tint = colorPalette.text
+                )
+            }
+            Spacer(modifier = Modifier.width(4.dp))
+        }
+
+        TextButton(onClick = onChooseLanguage) {
+            Text(text = selectedTranslationLanguage.label)
+        }
+
+        TextButton(
+            enabled = canTranslate &&
+                translationStatus !is LyricsTranslationStatus.DownloadingModel &&
+                translationStatus !is LyricsTranslationStatus.Translating,
+            onClick = onTranslate
+        ) {
+            Text(text = stringResource(R.string.translate_lyrics))
+        }
+
+        if (hasTranslation) {
+            TextButton(onClick = onToggleTranslation) {
+                Text(
+                    text = if (showTranslation) {
+                        stringResource(R.string.original_lyrics)
+                    } else {
+                        stringResource(R.string.translated_lyrics)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LyricsLanguageDialog(
+    selectedLanguage: LyricsTranslationLanguage,
+    onSelectLanguage: (LyricsTranslationLanguage) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.choose_translation_language)) },
+        text = {
+            Column {
+                LyricsTranslationManager.supportedLanguages.forEach { language ->
+                    TextButton(
+                        onClick = { onSelectLanguage(language) },
+                        enabled = language != selectedLanguage,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(text = language.label)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun LyricsTranslationStatus.label(): String? {
+    return when (this) {
+        LyricsTranslationStatus.DownloadingModel -> stringResource(R.string.downloading_translation_language)
+        LyricsTranslationStatus.Translating -> stringResource(R.string.translating_lyrics)
+        LyricsTranslationStatus.Translated -> stringResource(R.string.translated_lyrics)
+        is LyricsTranslationStatus.Error -> stringResource(R.string.translation_unavailable)
+        LyricsTranslationStatus.Idle -> null
+    }
+}
+
+private fun formatLyricsOffset(offsetMs: Long): String {
+    if (offsetMs == 0L) return "0.0s"
+    val sign = if (offsetMs > 0) "+" else "-"
+    return "$sign${kotlin.math.abs(offsetMs) / 1000f}s"
 }

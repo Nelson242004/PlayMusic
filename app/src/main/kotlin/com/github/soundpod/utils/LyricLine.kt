@@ -13,7 +13,9 @@ sealed interface LyricsData {
 
 object LyricsParser {
 
-    private val timeStampRegex = "\\[(\\d{2,}):(\\d{2})(?:\\.(\\d{1,3}))?]".toRegex()
+    private val timeStampRegex = "\\[(\\d{1,}):(\\d{2})(?:[.:](\\d{1,3}))?]".toRegex()
+
+    fun hasLrcTimestamps(text: String): Boolean = timeStampRegex.containsMatchIn(text)
 
     fun parse(syncedLyrics: String?, fixedLyrics: String?): LyricsData {
         if (!syncedLyrics.isNullOrBlank()) {
@@ -47,6 +49,8 @@ object LyricsParser {
                 val min = match.groupValues[1].toLong()
                 val sec = match.groupValues[2].toLong()
                 val msStr = match.groupValues[3]
+
+                if (sec >= 60) continue
 
                 val ms = if (msStr.isEmpty()) {
                     0L

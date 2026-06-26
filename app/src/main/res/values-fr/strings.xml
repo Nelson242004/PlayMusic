@@ -220,6 +220,12 @@
     <string name="System_default">Paramètres par défaut du système</string>
     <string name="accent_color">Couleur d\'Accentuation</string>
     <string name="source_code">Afficher le code source</string>
+    <string name="modified_by_policode">Modifié par PoliCode</string>
+    <string name="playmusic_by_policode">PlayMusic par PoliCode</string>
+    <string name="policode_about_description">Une expérience musicale personnalisée, modifiée et peaufinée par PoliCode.</string>
+    <string name="visit_policode">Visiter PoliCode</string>
+    <string name="policode_socials">Réseaux de PoliCode</string>
+    <string name="policode_support">Support / Contact</string>
     <string name="autocheck">Vérification automatique des mises à jour</string>
     <string name="autocheck_description">Vérifier automatiquement les nouvelles versions en arrière-plan</string>
     <string name="update_alert">Afficher l\'alerte de mise à jour</string>
@@ -237,7 +243,7 @@
     <string name="seamless_update">Mise à jour transparente</string>
     <string name="seamless_update_description">Installez les mises à jour directement depuis l\'application</string>
     <string name="enable_seamless_update">Activer les mises à jour transparentes ?</string>
-    <string name="enable_seamless_update_description">Pour installer les mises à jour en interne, SoundPod doit disposer d\'une autorisation pour installer des applications inconnues.\nSinon, les mises à jour seront enregistrées dans votre dossier « Téléchargements ».</string>
+    <string name="enable_seamless_update_description">Pour installer les mises à jour en interne, PlayMusic doit disposer d\'une autorisation pour installer des applications inconnues.\nSinon, les mises à jour seront enregistrées dans votre dossier « Téléchargements ».</string>
     <string name="permissions">Autorisations</string>
     <string name="notifications">Notifications</string>
     <string name="update_now">Mettre à jour maintenant</string>
@@ -276,10 +282,10 @@
     <string name="clear">Effacer</string>
     <string name="new_player">Nouveau lecteur</string>
     <string name="new_player_description">Essayez le nouveau lecteur expérimental. Certaines fonctionnalités peuvent présenter des instabilités.</string>
-    <string name="updates_handled_by_fdroid">Les mises à jour de cette version sont gérées via F-Droid</string>
-    <string name="distribution_info">Distribution</string>
+    <string name="updates_handled_by_fdroid">Les mises à jour de cette version sont gérées par PoliCode.</string>
+    <string name="distribution_info">PlayMusic</string>
     <string name="view_on_f_droid">Voir sur F-Droid</string>
-    <string name="widget_description">Lecteur de Musique SoundPod</string>
+    <string name="widget_description">Lecteur de Musique PlayMusic</string>
     <string name="background_style_discription">Choisissez le style d\'arrière-plan qui vous plaît</string>
     <string name="player_background">Arrière-plan du Lecteur</string>
     <string name="style">Style</string>
@@ -300,8 +306,8 @@
     <string name="install_unknown_apps">Installer des applications inconnues</string>
     <string name="storage">Stockage</string>
     <string name="local_data">Données Locales</string>
-    <string name="local_data_discription">SoundPod stocke le cache et la base de données localement sur votre appareil.</string>
-    <string name="f_droid_build">Version F-Droid</string>
+    <string name="local_data_discription">PlayMusic stocke le cache et la base de données localement sur votre appareil.</string>
+    <string name="f_droid_build">Version PlayMusic</string>
     <string name="language_selector_not_found">Impossible de trouver les paramètres de langue de l\'application, Veuillez les configurer manuellement</string>
     <string name="play_back">Lecture</string>
     <string name="audio">Audio</string>

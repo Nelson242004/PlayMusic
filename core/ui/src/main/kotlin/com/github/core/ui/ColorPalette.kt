@@ -123,21 +123,32 @@ private fun lightColorPalette(accent: Hsl) = ColorPalette(
 )
 
 private fun darkColorPalette(accent: Hsl, darkness: Darkness) = ColorPalette(
-    background0 = if (darkness == Darkness.Normal) Color.hsl(
-        hue = accent.hue,
-        saturation = accent.saturation.coerceAtMost(0.1f),
-        lightness = 0.10f
-    ) else Color.Black,
-    background1 = if (darkness == Darkness.Normal) Color.hsl(
-        hue = accent.hue,
-        saturation = accent.saturation.coerceAtMost(0.3f),
-        lightness = 0.15f
-    ) else Color.Black,
-    background2 = if (darkness == Darkness.Normal) Color.hsl(
-        hue = accent.hue,
-        saturation = accent.saturation.coerceAtMost(0.4f),
-        lightness = 0.2f
-    ) else Color.Black,
+    background0 = when (darkness) {
+        Darkness.Normal -> Color.hsl(
+            hue = accent.hue,
+            saturation = accent.saturation.coerceAtMost(0.1f),
+            lightness = 0.10f
+        )
+        Darkness.AMOLED, Darkness.PureBlack -> Color.Black
+    },
+    background1 = when (darkness) {
+        Darkness.Normal -> Color.hsl(
+            hue = accent.hue,
+            saturation = accent.saturation.coerceAtMost(0.3f),
+            lightness = 0.15f
+        )
+        Darkness.AMOLED -> Color(0xFF080808)
+        Darkness.PureBlack -> Color.Black
+    },
+    background2 = when (darkness) {
+        Darkness.Normal -> Color.hsl(
+            hue = accent.hue,
+            saturation = accent.saturation.coerceAtMost(0.4f),
+            lightness = 0.2f
+        )
+        Darkness.AMOLED -> Color(0xFF121212)
+        Darkness.PureBlack -> Color.Black
+    },
     iconColor = Color.White,
     accent = Color.hsl(
         hue = accent.hue,
@@ -168,11 +179,13 @@ fun accentColorOf(
     source: ColorSource,
     isDark: Boolean,
     materialAccentColor: Color?,
-    sampleBitmap: Bitmap?
+    sampleBitmap: Bitmap?,
+    presetAccentColor: Color? = null
 ): Hsl = when (source) {
     ColorSource.Default -> defaultAccentColor
     ColorSource.Dynamic -> sampleBitmap?.let { dynamicAccentColorOf(it, isDark) } ?: defaultAccentColor
     ColorSource.MaterialYou -> materialAccentColor?.hsl ?: defaultAccentColor
+    ColorSource.Preset -> presetAccentColor?.hsl ?: defaultAccentColor
 }
 
 fun dynamicAccentColorOf(
@@ -209,9 +222,10 @@ fun colorPaletteOf(
     darkness: Darkness,
     isDark: Boolean,
     materialAccentColor: Color?,
-    sampleBitmap: Bitmap?
+    sampleBitmap: Bitmap?,
+    presetAccentColor: Color? = null
 ): ColorPalette {
-    val accentColor = accentColorOf(source, isDark, materialAccentColor, sampleBitmap)
+    val accentColor = accentColorOf(source, isDark, materialAccentColor, sampleBitmap, presetAccentColor)
     val isDefaultAccent = accentColor == defaultAccentColor
 
     if (isDefaultAccent) {

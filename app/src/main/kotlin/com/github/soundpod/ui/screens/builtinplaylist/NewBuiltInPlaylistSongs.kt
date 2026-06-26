@@ -27,6 +27,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.Icon
@@ -45,16 +47,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import coil3.compose.AsyncImage
 import com.github.core.ui.LocalAppearance
 import com.github.soundpod.LocalPlayerPadding
 import com.github.soundpod.LocalPlayerServiceBinder
+import com.github.soundpod.R
 import com.github.soundpod.db
 import com.github.soundpod.enums.BuiltInPlaylist
 import com.github.soundpod.enums.SongSortBy
 import com.github.soundpod.enums.SortOrder
 import com.github.soundpod.models.LocalMenuState
 import com.github.soundpod.models.Song
+import com.github.soundpod.ui.components.EmptyState
 import com.github.soundpod.ui.components.CircleDragHandle
 import com.github.soundpod.ui.components.NonQueuedMediaItemMenu
 import com.github.soundpod.ui.components.SortingHeader
@@ -116,10 +121,15 @@ fun NewBuiltInPlaylistSongs(
                     .flowOn(Dispatchers.IO)
             }
             BuiltInPlaylist.Offline -> {
-                db.songs(sortBy, sortOrder)
-                    .map { sortedSongs ->
-                        sortedSongs.filter { item ->
-                            binder?.cache?.isCached(item.id, 0, Long.MAX_VALUE) ?: false
+                db.offlineSongs()
+                    .map { offlineSongItems ->
+                        val offlineSongs = offlineSongItems.map { it.song }
+
+                        when (sortBy) {
+                            SongSortBy.Title -> if (sortOrder == SortOrder.Ascending) offlineSongs.sortedBy { it.title } else offlineSongs.sortedByDescending { it.title }
+                            SongSortBy.PlayTime -> if (sortOrder == SortOrder.Ascending) offlineSongs.sortedBy { it.totalPlayTimeMs } else offlineSongs.sortedByDescending { it.totalPlayTimeMs }
+                            SongSortBy.DateAdded -> if (sortOrder == SortOrder.Ascending) offlineSongs.reversed() else offlineSongs
+                            SongSortBy.Artist -> if (sortOrder == SortOrder.Ascending) offlineSongs.sortedBy { it.artistsText.toString() } else offlineSongs.sortedByDescending { it.artistsText.toString() }
                         }
                     }
                     .flowOn(Dispatchers.IO)
@@ -259,7 +269,7 @@ fun NewBuiltInPlaylistSongs(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.MoreVert,
-                                                contentDescription = "Menu",
+                                                contentDescription = stringResource(id = R.string.menu),
                                                 tint = colorPalette.text
                                             )
                                         }
@@ -271,25 +281,18 @@ fun NewBuiltInPlaylistSongs(
                 }
             }
         }
-        if (songs.isEmpty() && builtInPlaylist == BuiltInPlaylist.Favorites) {
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                AsyncImage(
-                    model = "file:///android_asset/img/A3.webp",
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(280.dp)
-                )
-
-                Text(
-                    text = "No favorite songs yet",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colorPalette.text.copy(alpha = 0.6f),
-                    modifier = Modifier.padding(top = 16.dp)
-                )
-            }
+        if (songs.isEmpty()) {
+            EmptyState(
+                icon = when (builtInPlaylist) {
+                    BuiltInPlaylist.Favorites -> Icons.Default.Favorite
+                    BuiltInPlaylist.Offline -> Icons.Default.DownloadForOffline
+                },
+                title = when (builtInPlaylist) {
+                    BuiltInPlaylist.Favorites -> R.string.no_favorite_songs
+                    BuiltInPlaylist.Offline -> R.string.no_downloaded_songs
+                },
+                modifier = Modifier.align(Alignment.Center)
+            )
         }
     }
 }

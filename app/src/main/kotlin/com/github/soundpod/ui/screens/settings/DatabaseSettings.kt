@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.OfflinePin
 import androidx.compose.material.icons.outlined.ManageHistory
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.RestartAlt
@@ -42,12 +43,14 @@ import com.github.soundpod.R
 import com.github.soundpod.db
 import com.github.soundpod.enums.CoilDiskCacheMaxSize
 import com.github.soundpod.enums.ExoPlayerDiskCacheMaxSize
+import com.github.soundpod.enums.OfflineDownloadQuality
 import com.github.soundpod.enums.QuickPicksSource
 import com.github.soundpod.query
 import com.github.soundpod.ui.common.IconSource
 import com.github.soundpod.ui.components.SwitchSetting
 import com.github.soundpod.utils.coilDiskCacheMaxSizeKey
 import com.github.soundpod.utils.exoPlayerDiskCacheMaxSizeKey
+import com.github.soundpod.utils.offlineDownloadQualityKey
 import com.github.soundpod.utils.pauseSearchHistoryKey
 import com.github.soundpod.utils.pauseSongCacheKey
 import com.github.soundpod.utils.quickPicksSourceKey
@@ -84,8 +87,16 @@ fun CacheSettingsContent() {
     var showClearQuickPicksDialog by remember { mutableStateOf(false) }
     var showClearImageCacheDialog by remember { mutableStateOf(false) }
     var showClearSongCacheDialog by remember { mutableStateOf(false) }
+    var showClearOfflineDownloadsDialog by remember { mutableStateOf(false) }
 
     var refreshTrigger by remember { mutableIntStateOf(0) }
+    var offlineDownloadQuality by rememberPreference(
+        offlineDownloadQualityKey,
+        OfflineDownloadQuality.Standard
+    )
+    val offlineSongs by remember {
+        db.offlineSongs().distinctUntilChanged()
+    }.collectAsState(initial = emptyList())
 
     Column {
 
@@ -268,6 +279,71 @@ fun CacheSettingsContent() {
                     showClearSongCacheDialog = false
                 },
                 alertMessage = stringResource(id = R.string.clear_audio_cache)
+            )
+        }
+
+        SettingsGroup(
+            title = stringResource(id = R.string.offline_downloads)
+        ) {
+            binder?.offlineCache?.let { cache ->
+                val offlineCacheSize = remember(cache, refreshTrigger, offlineSongs) {
+                    cache.cacheSpace
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        modifier = Modifier.weight(1f),
+                        text = stringResource(
+                            id = R.string.offline_downloads_size,
+                            Formatter.formatShortFileSize(context, offlineCacheSize),
+                            offlineSongs.size
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = colorPalette.text
+                    )
+
+                    TextButton(
+                        onClick = { showClearOfflineDownloadsDialog = true },
+                        enabled = offlineSongs.isNotEmpty(),
+                        modifier = Modifier.padding(start = 8.dp),
+                        shape = CircleShape,
+                        colors = ButtonDefaults.textButtonColors(
+                            containerColor = colorPalette.accent.copy(alpha = 0.1f),
+                            contentColor = colorPalette.accent
+                        ),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(id = R.string.remove_all_downloads),
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            EnumValueSelectorSettingsEntry(
+                title = stringResource(id = R.string.download_quality),
+                selectedValue = offlineDownloadQuality,
+                onValueSelected = { offlineDownloadQuality = it },
+                icon = IconSource.Vector(Icons.Outlined.OfflinePin),
+                valueText = { stringResource(it.resourceId) }
+            )
+            SettingsInformation(text = stringResource(id = R.string.offline_downloads_information))
+        }
+
+        if (showClearOfflineDownloadsDialog) {
+            SettingsAlertDialog(
+                title = stringResource(id = R.string.remove_all_downloads),
+                onDismissRequest = { showClearOfflineDownloadsDialog = false },
+                onConfirmClick = {
+                    binder?.removeOffline(offlineSongs.map { it.song.id })
+                    refreshTrigger++
+                    showClearOfflineDownloadsDialog = false
+                },
+                alertMessage = stringResource(id = R.string.remove_all_downloads_alert)
             )
         }
         SettingsInformation(text = stringResource(id = R.string.cache_information))

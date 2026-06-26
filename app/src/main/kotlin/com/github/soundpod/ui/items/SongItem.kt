@@ -16,6 +16,7 @@ import coil3.compose.AsyncImage
 import com.github.innertube.Innertube
 import com.github.soundpod.R
 import com.github.soundpod.models.Song
+import com.github.soundpod.ui.components.OfflineDownloadIndicator
 import com.github.soundpod.ui.styling.px
 import com.github.soundpod.utils.thumbnail
 
@@ -53,6 +54,10 @@ fun SongItem(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(MaterialTheme.shapes.medium)
+                        )
+                        OfflineDownloadIndicator(
+                            mediaId = song.key,
+                            modifier = Modifier.align(Alignment.BottomEnd)
                         )
                         onThumbnailContent?.invoke(this)
                     } else {
@@ -100,6 +105,10 @@ fun LocalSongItem(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(MaterialTheme.shapes.medium)
+                        )
+                        OfflineDownloadIndicator(
+                            mediaId = song.id,
+                            modifier = Modifier.align(Alignment.BottomEnd)
                         )
                         onThumbnailContent?.invoke(this)
                     } else {

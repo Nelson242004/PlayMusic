@@ -11,7 +11,8 @@ import com.github.soundpod.enums.SongSortBy
 import com.github.soundpod.enums.SortOrder
 import com.github.soundpod.models.Song
 import com.github.soundpod.query
-import com.github.soundpod.utils.queryMediaStoreSongs
+import com.github.soundpod.utils.asMediaItem
+import com.github.soundpod.utils.queryMediaStoreSongsResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -23,10 +24,13 @@ class HomeSongsViewModel : ViewModel() {
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            val localSongs = appContext.queryMediaStoreSongs()
-            if (localSongs.isNotEmpty()) {
+            val mediaStoreResult = appContext.queryMediaStoreSongsResult()
+            if (mediaStoreResult.songs.isNotEmpty() || mediaStoreResult.excludedSongIds.isNotEmpty()) {
                 query {
-                    localSongs.forEach { db.insert(it) }
+                    if (mediaStoreResult.excludedSongIds.isNotEmpty()) {
+                        db.deleteSongs(mediaStoreResult.excludedSongIds)
+                    }
+                    mediaStoreResult.songs.forEach { db.insert(it.asMediaItem) }
                 }
             }
         }

@@ -220,6 +220,12 @@
     <string name="System_default">System Default</string>
     <string name="accent_color">Accent Color</string>
     <string name="source_code">View Source Code</string>
+    <string name="modified_by_policode">Modified by PoliCode</string>
+    <string name="playmusic_by_policode">PlayMusic by PoliCode</string>
+    <string name="policode_about_description">A custom music experience modified and polished by PoliCode.</string>
+    <string name="visit_policode">Visit PoliCode</string>
+    <string name="policode_socials">PoliCode socials</string>
+    <string name="policode_support">Support / Contact</string>
     <string name="autocheck">Auto check for updates</string>
     <string name="autocheck_description">Automatically check for new versions in background</string>
     <string name="update_alert">Show update alert</string>
@@ -237,7 +243,7 @@
     <string name="seamless_update">Seamless Update</string>
     <string name="seamless_update_description">Install updates directly from app</string>
     <string name="enable_seamless_update">Enable Seamless Updates?</string>
-    <string name="enable_seamless_update_description">To install updates internally, SoundPod needs permission to install unknown apps.\nOtherwise, updates will be saved to your Downloads folder.</string>
+    <string name="enable_seamless_update_description">To install updates internally, PlayMusic needs permission to install unknown apps.\nOtherwise, updates will be saved to your Downloads folder.</string>
     <string name="permissions">Permissions</string>
     <string name="notifications">Notifications</string>
     <string name="update_now">Update Now</string>
@@ -276,10 +282,10 @@
     <string name="clear">Clear</string>
     <string name="new_player">New Player</string>
     <string name="new_player_description">Try the new experimental player. Some features may be unstable.</string>
-    <string name="updates_handled_by_fdroid">Updates for this version are handled through the F-Droid</string>
-    <string name="distribution_info">Distribution</string>
+    <string name="updates_handled_by_fdroid">Updates for this version are handled by PoliCode.</string>
+    <string name="distribution_info">PlayMusic</string>
     <string name="view_on_f_droid">View on F-Droid</string>
-    <string name="widget_description">SoundPod Music Player</string>
+    <string name="widget_description">PlayMusic Music Player</string>
     <string name="background_style_discription">Choose your preferred background style</string>
     <string name="player_background">Player Background</string>
     <string name="style">Style</string>
@@ -300,8 +306,8 @@
     <string name="install_unknown_apps">Install Unknown Apps</string>
     <string name="storage">Storage</string>
     <string name="local_data">Local Data</string>
-    <string name="local_data_discription">SoundPod stores cache and database locally on your device.</string>
-    <string name="f_droid_build">F-Droid Build</string>
+    <string name="local_data_discription">PlayMusic stores cache and database locally on your device.</string>
+    <string name="f_droid_build">PlayMusic Build</string>
     <string name="language_selector_not_found">Couldn\'t find app language settings, please configure them manually</string>
     <string name="play_back">Playback</string>
     <string name="audio">Audio</string>

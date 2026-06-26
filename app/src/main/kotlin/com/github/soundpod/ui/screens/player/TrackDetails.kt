@@ -65,7 +65,7 @@ fun TrackDetails(
 
 //         Centered Title
             Text(
-                text = stringResource(id = R.string.offline),
+                text = stringResource(id = R.string.track_details),
                 style = typography.headlineMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = colorPalette.text,
@@ -77,7 +77,7 @@ fun TrackDetails(
 
 //         Artist name
             Text(
-                text = "todo",
+                text = stringResource(id = R.string.track_details_description),
                 style = typography.bodyMedium,
                 color = colorPalette.text.copy(alpha = 0.5f)
             )
@@ -89,7 +89,6 @@ fun TrackDetails(
                 topEnd = 25.dp
             )
         ) {
-            //todo
         }
         }
     }

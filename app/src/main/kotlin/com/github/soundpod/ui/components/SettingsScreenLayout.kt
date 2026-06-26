@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -111,7 +112,7 @@ fun SettingsScreenLayout(
                         IconButton(onClick = onBackClick) {
                             Icon(
                                 painter = painterResource(backIcon),
-                                contentDescription = "Back",
+                                contentDescription = stringResource(id = R.string.back),
                                 modifier = Modifier.size(18.dp),
                                 tint = colorPalette.text
                             )
@@ -130,7 +131,7 @@ fun SettingsScreenLayout(
                                 IconButton(onClick = { showDropDown = true }) {
                                     Icon(
                                         imageVector = Icons.Default.MoreVert,
-                                        contentDescription = "More Options",
+                                        contentDescription = stringResource(id = R.string.more_options),
                                         tint = colorPalette.text,
                                         modifier = Modifier.size(24.dp)
                                     )

@@ -61,17 +61,22 @@ fun ArtistScreen(
 ) {
     val viewModel: ArtistViewModel = viewModel()
     val scope = rememberCoroutineScope()
+    val isLocalArtist = browseId.startsWith("local_artist_")
 
-    val tabs = listOf(
-        Section(stringResource(id = R.string.overview), Icons.Outlined.Person),
-        Section(stringResource(id = R.string.songs), Icons.Outlined.MusicNote),
-        Section(stringResource(id = R.string.albums), Icons.Outlined.Album),
-        Section(stringResource(id = R.string.singles), Icons.Outlined.Album),
-        Section(stringResource(id = R.string.library), Icons.Outlined.LibraryMusic)
-    )
+    val tabs = if (isLocalArtist) {
+        listOf(Section(stringResource(id = R.string.library), Icons.Outlined.LibraryMusic))
+    } else {
+        listOf(
+            Section(stringResource(id = R.string.overview), Icons.Outlined.Person),
+            Section(stringResource(id = R.string.songs), Icons.Outlined.MusicNote),
+            Section(stringResource(id = R.string.albums), Icons.Outlined.Album),
+            Section(stringResource(id = R.string.singles), Icons.Outlined.Album),
+            Section(stringResource(id = R.string.library), Icons.Outlined.LibraryMusic)
+        )
+    }
     var tabIndex by rememberPreference(artistScreenTabIndexKey, defaultValue = 0)
     val pagerState = rememberPagerState(
-        initialPage = tabIndex,
+        initialPage = if (isLocalArtist) 0 else tabIndex,
         pageCount = { tabs.size }
     )
 
@@ -84,12 +89,12 @@ fun ArtistScreen(
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { index ->
-            tabIndex = index
+            if (!isLocalArtist) tabIndex = index
         }
     }
 
     val thumbnailContent = adaptiveThumbnailContent(
-        isLoading = viewModel.artist?.timestamp == null,
+        isLoading = viewModel.artist == null,
         url = viewModel.artist?.thumbnailUrl
     )
 
@@ -121,26 +126,37 @@ fun ArtistScreen(
                 inTopBar = true
             )
 
-            TooltipIconButton(
-                description = R.string.share,
-                onClick = {
-                    val sendIntent = Intent().apply {
-                        action = Intent.ACTION_SEND
-                        type = "text/plain"
-                        putExtra(
-                            Intent.EXTRA_TEXT,
-                            "https://music.youtube.com/channel/$browseId"
-                        )
-                    }
+            if (!isLocalArtist) {
+                TooltipIconButton(
+                    description = R.string.share,
+                    onClick = {
+                        val sendIntent = Intent().apply {
+                            action = Intent.ACTION_SEND
+                            type = "text/plain"
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "https://music.youtube.com/channel/$browseId"
+                            )
+                        }
 
-                    context.startActivity(Intent.createChooser(sendIntent, null))
-                },
-                icon = Icons.Outlined.Share,
-                inTopBar = true
-            )
+                        context.startActivity(Intent.createChooser(sendIntent, null))
+                    },
+                    icon = Icons.Outlined.Share,
+                    inTopBar = true
+                )
+            }
         },
         tabColumnContent = tabs
     ) { index ->
+        if (isLocalArtist) {
+            ArtistLocalSongs(
+                browseId = browseId,
+                thumbnailContent = thumbnailContent,
+                onGoToAlbum = onAlbumClick
+            )
+            return@TabScaffold
+        }
+
         when (index) {
             0 -> ArtistOverview(
                 youtubeArtistPage = viewModel.artistPage,

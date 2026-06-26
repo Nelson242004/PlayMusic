@@ -15,6 +15,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.support.v4.media.session.MediaSessionCompat
+import android.util.Log
 import androidx.core.content.ContextCompat.startForegroundService
 import androidx.core.content.edit
 import androidx.media3.common.AudioAttributes
@@ -23,9 +24,11 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.audio.SonicAudioProcessor
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.CacheWriter
 import androidx.media3.exoplayer.ExoPlayer
@@ -50,6 +53,7 @@ import com.github.soundpod.utils.isAtLeastAndroid13
 import com.github.soundpod.utils.isAtLeastAndroid8
 import com.github.soundpod.utils.isInvincibilityEnabledKey
 import com.github.soundpod.utils.isShowingThumbnailInLockscreenKey
+import com.github.soundpod.utils.isLocalMediaId
 import com.github.soundpod.utils.pauseOnAppCloseKey
 import com.github.soundpod.utils.persistentQueueKey
 import com.github.soundpod.utils.playbackPitchKey
@@ -58,6 +62,7 @@ import com.github.soundpod.utils.preferences
 import com.github.soundpod.utils.queueLoopEnabledKey
 import com.github.soundpod.utils.resumePlaybackWhenDeviceConnectedKey
 import com.github.soundpod.utils.shouldBePlaying
+import com.github.soundpod.utils.shuffleModeEnabledKey
 import com.github.soundpod.utils.skipSilenceKey
 import com.github.soundpod.utils.stopAfterCurrentKey
 import com.github.soundpod.utils.trackLoopEnabledKey
@@ -92,6 +97,7 @@ class PlayerService : InvincibleService(), Player.Listener,
     private lateinit var mediaSessionManager: PlayerMediaSessionManager
 
     private lateinit var cacheManager: PlayerCacheManager
+    private lateinit var offlineCacheManager: OfflineCacheManager
     private lateinit var player: ExoPlayer
 
     private lateinit var widgetUpdater: WidgetUpdater
@@ -107,6 +113,7 @@ class PlayerService : InvincibleService(), Player.Listener,
     private lateinit var queueManager: QueuePersistenceManager
     private lateinit var bitmapProvider: BitmapProvider
     private lateinit var mediaSourceProvider: PlayerMediaSourceProvider
+    private lateinit var offlineDownloadManager: OfflineDownloadManager
 
     private val coroutineScope = CoroutineScope(Dispatchers.IO) + Job()
 
@@ -120,6 +127,8 @@ class PlayerService : InvincibleService(), Player.Listener,
     private val binder = Binder()
 
     private var isNotificationStarted = false
+    private var lastErrorRecoveryMediaId: String? = null
+    private var errorRecoveryAttempts = 0
 
     override val notificationId: Int
         get() = NOTIFICATION_ID
@@ -168,8 +177,15 @@ class PlayerService : InvincibleService(), Player.Listener,
         isShowingThumbnailInLockscreen = preferences.getBoolean(isShowingThumbnailInLockscreenKey, false)
 
         cacheManager = PlayerCacheManager(this)
+        offlineCacheManager = OfflineCacheManager(this)
 
-        mediaSourceProvider = PlayerMediaSourceProvider(this, cacheManager)
+        mediaSourceProvider = PlayerMediaSourceProvider(this, cacheManager, offlineCacheManager)
+        offlineDownloadManager = OfflineDownloadManager(
+            cacheManager = cacheManager,
+            offlineCacheManager = offlineCacheManager,
+            mediaSourceProvider = mediaSourceProvider,
+            coroutineScope = coroutineScope
+        )
 
         player = ExoPlayer.Builder(this, createRendersFactory(), mediaSourceProvider.createMediaSourceFactory())
             .setHandleAudioBecomingNoisy(true)
@@ -190,6 +206,7 @@ class PlayerService : InvincibleService(), Player.Listener,
             else -> Player.REPEAT_MODE_OFF
         }
 
+        player.shuffleModeEnabled = preferences.getBoolean(shuffleModeEnabledKey, false)
         player.skipSilenceEnabled = preferences.getBoolean(skipSilenceKey, false)
         player.pauseAtEndOfMediaItems = preferences.getBoolean(stopAfterCurrentKey, false)
         player.playbackParameters = androidx.media3.common.PlaybackParameters(
@@ -271,6 +288,7 @@ class PlayerService : InvincibleService(), Player.Listener,
 
         mediaSessionManager.release()
         cacheManager.release()
+        offlineCacheManager.release()
 
         audioEffectManager.release()
 
@@ -290,6 +308,10 @@ class PlayerService : InvincibleService(), Player.Listener,
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         mediaItemState.update { mediaItem }
+        if (mediaItem?.mediaId != lastErrorRecoveryMediaId) {
+            lastErrorRecoveryMediaId = null
+            errorRecoveryAttempts = 0
+        }
 
         maybeRecoverPlaybackError()
         audioEffectManager.maybeNormalizeVolume()
@@ -390,8 +412,56 @@ class PlayerService : InvincibleService(), Player.Listener,
         }
     }
 
+    override fun onPlayerError(error: PlaybackException) {
+        val mediaId = player.currentMediaItem?.mediaId
+        val httpCode = error.findHttpResponseCode()
+        Log.w(
+            PLAYBACK_LOG_TAG,
+            "Playback error mediaId=$mediaId position=${player.currentPosition} http=$httpCode message=${error.message}",
+            error
+        )
+        recoverPlaybackError(forceResume = player.playWhenReady)
+    }
+
     private fun maybeRecoverPlaybackError() {
-        if (player.playerError != null) player.prepare()
+        if (player.playerError != null) recoverPlaybackError(forceResume = player.playWhenReady)
+    }
+
+    private fun recoverPlaybackError(forceResume: Boolean) {
+        val mediaItem = player.currentMediaItem ?: return
+        val mediaId = mediaItem.mediaId
+        if (mediaId.isLocalMediaId()) {
+            player.prepare()
+            if (forceResume) player.play()
+            return
+        }
+
+        if (lastErrorRecoveryMediaId == mediaId) {
+            errorRecoveryAttempts += 1
+        } else {
+            lastErrorRecoveryMediaId = mediaId
+            errorRecoveryAttempts = 1
+        }
+
+        if (errorRecoveryAttempts > MAX_PLAYBACK_ERROR_RECOVERY_ATTEMPTS) {
+            Log.w(
+                PLAYBACK_LOG_TAG,
+                "Giving up automatic recovery for mediaId=$mediaId after $errorRecoveryAttempts attempts"
+            )
+            return
+        }
+
+        val index = player.currentMediaItemIndex.coerceAtLeast(0)
+        val position = player.currentPosition.coerceAtLeast(0L)
+        Log.w(
+            PLAYBACK_LOG_TAG,
+            "Invalidating resolved URL and retrying mediaId=$mediaId index=$index position=$position attempt=$errorRecoveryAttempts"
+        )
+
+        mediaSourceProvider.invalidateResolvedUrl(mediaId)
+        player.seekTo(index, position)
+        player.prepare()
+        if (forceResume) player.play()
     }
     private fun maybeProcessRadio() {
         radioManager.processNextBatch()
@@ -399,15 +469,20 @@ class PlayerService : InvincibleService(), Player.Listener,
 
     private fun maybeFetchLyrics(mediaItem: MediaItem?) {
         val mediaId = mediaItem?.mediaId ?: return
-        mediaItem.mediaMetadata
+        val mediaMetadata = mediaItem.mediaMetadata
 
         coroutineScope.launch(Dispatchers.IO) {
 
-            withContext(Dispatchers.Main) {
+            val duration = withContext(Dispatchers.Main) {
                 if (player.duration == C.TIME_UNSET) 0L else player.duration
             }
 
-            LyricsFetcher.fetchLyrics(mediaId)
+            LyricsFetcher.fetchLyrics(
+                mediaId = mediaId,
+                title = mediaMetadata.title?.toString(),
+                artist = mediaMetadata.artist?.toString(),
+                durationMs = duration
+            )
         }
     }
 
@@ -459,6 +534,13 @@ class PlayerService : InvincibleService(), Player.Listener,
 
 
     override fun onEvents(player: Player, events: Player.Events) {
+        if (events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) &&
+            player.playbackState == Player.STATE_READY &&
+            player.playerError == null
+        ) {
+            lastErrorRecoveryMediaId = null
+            errorRecoveryAttempts = 0
+        }
 
         if (events.containsAny(
                 Player.EVENT_MEDIA_ITEM_TRANSITION,
@@ -470,15 +552,29 @@ class PlayerService : InvincibleService(), Player.Listener,
         }
 
         //Playback state updates
-        if (events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_POSITION_DISCONTINUITY)) {
+        if (events.containsAny(
+                Player.EVENT_PLAYBACK_STATE_CHANGED,
+                Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                Player.EVENT_POSITION_DISCONTINUITY,
+                Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED
+            )) {
             updatePlaybackState()
+        }
+
+        if (events.contains(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED) &&
+            preferences.getBoolean(shuffleModeEnabledKey, false) != player.shuffleModeEnabled
+        ) {
+            preferences.edit {
+                putBoolean(shuffleModeEnabledKey, player.shuffleModeEnabled)
+            }
         }
 
         //Widget updates
         if (events.containsAny(
                 Player.EVENT_PLAYBACK_STATE_CHANGED,
                 Player.EVENT_PLAY_WHEN_READY_CHANGED,
-                Player.EVENT_MEDIA_ITEM_TRANSITION
+                Player.EVENT_MEDIA_ITEM_TRANSITION,
+                Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED
             )
         ) {
             widgetUpdater.updateWidget(player, bitmapProvider.bitmap)
@@ -574,6 +670,10 @@ class PlayerService : InvincibleService(), Player.Listener,
                 player.pauseAtEndOfMediaItems = sharedPreferences.getBoolean(key, false)
             }
 
+            shuffleModeEnabledKey -> if (sharedPreferences != null) {
+                player.shuffleModeEnabled = sharedPreferences.getBoolean(key, false)
+            }
+
             isShowingThumbnailInLockscreenKey -> {
                 if (sharedPreferences != null) {
                     isShowingThumbnailInLockscreen = sharedPreferences.getBoolean(key, true)
@@ -623,7 +723,10 @@ class PlayerService : InvincibleService(), Player.Listener,
     inner class Binder : AndroidBinder() {
         val player get() = this@PlayerService.player
         val cache get() = this@PlayerService.cacheManager.cache
+        val offlineCache get() = this@PlayerService.offlineCacheManager.cache
         val mediaSession get() = this@PlayerService.mediaSessionManager.mediaSession
+        val artworkBitmapProvider get() = this@PlayerService.bitmapProvider
+        val offlineDownloadStates get() = this@PlayerService.offlineDownloadManager.states
 
         val sleepTimerMillisLeft get() = this@PlayerService.sleepTimerManager.millisLeft
 
@@ -633,6 +736,10 @@ class PlayerService : InvincibleService(), Player.Listener,
         fun setupRadio(endpoint: NavigationEndpoint.Endpoint.Watch?) = radioManager.setupRadio(endpoint)
         fun playRadio(endpoint: NavigationEndpoint.Endpoint.Watch?) = radioManager.playRadio(endpoint)
         fun stopRadio() = radioManager.stop()
+
+        fun downloadOffline(mediaItem: MediaItem) = offlineDownloadManager.download(mediaItem)
+        fun removeOffline(songId: String) = offlineDownloadManager.remove(songId)
+        fun removeOffline(songIds: Collection<String>) = offlineDownloadManager.remove(songIds)
     }
 
     private fun likeAction() = mediaItemState.value?.let { mediaItem ->
@@ -667,12 +774,25 @@ class PlayerService : InvincibleService(), Player.Listener,
 
 
     private fun play() {
-        if (player.playerError != null) player.prepare()
+        if (player.playerError != null) recoverPlaybackError(forceResume = true)
         else if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition(0)
         else player.play()
     }
 
+    private fun Throwable.findHttpResponseCode(): Int? {
+        var current: Throwable? = this
+        while (current != null) {
+            if (current is HttpDataSource.InvalidResponseCodeException) {
+                return current.responseCode
+            }
+            current = current.cause
+        }
+        return null
+    }
+
     private companion object {
         const val NOTIFICATION_ID = 1001
+        const val PLAYBACK_LOG_TAG = "PlayMusic-Playback"
+        const val MAX_PLAYBACK_ERROR_RECOVERY_ATTEMPTS = 2
     }
 }

@@ -18,6 +18,8 @@ ktor = "3.5.0"
 material-motion = "2.0.1"
 media = "1.8.0"
 media3 = "1.10.1"
+mlkit-language-id = "17.0.6"
+mlkit-translate = "17.0.3"
 navigation = "2.9.8"
 newpipeextractor = "v0.26.2"
 palette-ktx = "1.0.0"
@@ -64,6 +66,8 @@ material-motion-compose = { group = "io.github.fornewid", name = "material-motio
 media = { group = "androidx.media", name = "media", version.ref = "media" }
 media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
 media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
+mlkit-language-id = { group = "com.google.mlkit", name = "language-id", version.ref = "mlkit-language-id" }
+mlkit-translate = { group = "com.google.mlkit", name = "translate", version.ref = "mlkit-translate" }
 newpipeextractor = { module = "com.github.TeamNewPipe:NewPipeExtractor", version.ref = "newpipeextractor" }
 palette-ktx = { module = "androidx.palette:palette-ktx", version.ref = "palette-ktx" }
 preference-ktx = { module = "androidx.preference:preference-ktx", version.ref = "preference-ktx" }

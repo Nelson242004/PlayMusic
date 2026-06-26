@@ -12,20 +12,17 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.github.soundpod.enums.AppThemeColor
 import com.github.soundpod.service.PlayerService
 import com.github.soundpod.ui.navigation.SettingsDestinations
 import com.github.soundpod.ui.screens.settings.SettingsScreen
 import com.github.soundpod.ui.styling.AppTheme
-import com.github.soundpod.utils.appTheme
-import com.github.soundpod.utils.rememberPreference
+import com.github.soundpod.ui.styling.rememberPlayMusicThemeSettings
 
 class SettingsActivity : ComponentActivity() {
 
@@ -73,7 +70,7 @@ class SettingsActivity : ComponentActivity() {
         val initialScreenId = intent.getStringExtra("SCREEN_ID") ?: SettingsDestinations.MAIN
 
         setContent {
-            val appTheme by rememberPreference(appTheme, AppThemeColor.System)
+            val themeSettings = rememberPlayMusicThemeSettings()
             var currentScreenId by remember { mutableStateOf(initialScreenId) }
             val screenStack = remember { mutableStateListOf(initialScreenId) }
 
@@ -88,16 +85,10 @@ class SettingsActivity : ComponentActivity() {
 
             BackHandler(onBack = onBack)
 
-            val darkTheme = when (appTheme) {
-                AppThemeColor.System -> isSystemInDarkTheme()
-                AppThemeColor.Dark -> true
-                AppThemeColor.Light -> false
-            }
-
-            androidx.compose.runtime.LaunchedEffect(darkTheme) {
+            androidx.compose.runtime.LaunchedEffect(themeSettings.darkTheme) {
                 enableEdgeToEdge(
-                    statusBarStyle = if (darkTheme) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-                    navigationBarStyle = if (darkTheme) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                    statusBarStyle = if (themeSettings.darkTheme) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+                    navigationBarStyle = if (themeSettings.darkTheme) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT) else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
                 )
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     window.isNavigationBarContrastEnforced = false
@@ -105,9 +96,12 @@ class SettingsActivity : ComponentActivity() {
             }
 
             AppTheme(
-                darkTheme = darkTheme,
-                usePureBlack = false,
+                darkTheme = themeSettings.darkTheme,
+                usePureBlack = themeSettings.darkness != com.github.core.ui.Darkness.Normal,
                 useMaterialNeutral = false,
+                colorSource = themeSettings.colorSource,
+                darkness = themeSettings.darkness,
+                presetAccentColor = themeSettings.presetAccentColor,
             ) {
                 CompositionLocalProvider(value = LocalPlayerServiceBinder provides binder) {
                     SettingsScreen(

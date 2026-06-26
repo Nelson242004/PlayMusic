@@ -20,12 +20,12 @@ import com.github.soundpod.db
 import com.github.soundpod.models.Album
 import com.github.soundpod.models.PlaylistPreview
 import com.github.soundpod.models.Song
-import com.github.soundpod.models.SongWithContentLength
 import com.github.soundpod.utils.asMediaItem
 import com.github.soundpod.utils.forcePlayAtIndex
 import com.github.soundpod.utils.forceSeekToNext
 import com.github.soundpod.utils.forceSeekToPrevious
 import com.github.soundpod.utils.intent
+import com.github.soundpod.utils.isOnlineDownloadCached
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -50,7 +50,7 @@ class PlayerMediaBrowserService : MediaBrowserService(), ServiceConnection {
         if (service is PlayerService.Binder) {
             bound = true
             sessionToken = service.mediaSession.sessionToken
-            service.mediaSession.setCallback(SessionCallback(service.player, service.cache))
+            service.mediaSession.setCallback(SessionCallback(service.player, service.cache, service.offlineCache))
         }
     }
 
@@ -219,7 +219,11 @@ class PlayerMediaBrowserService : MediaBrowserService(), ServiceConnection {
         )
 
     @OptIn(UnstableApi::class)
-    private inner class SessionCallback(private val player: Player, private val cache: Cache) :
+    private inner class SessionCallback(
+        private val player: Player,
+        private val cache: Cache,
+        private val offlineCache: Cache
+    ) :
         MediaSession.Callback() {
         override fun onPlay() = player.play()
         override fun onPause() = player.pause()
@@ -250,14 +254,13 @@ class PlayerMediaBrowserService : MediaBrowserService(), ServiceConnection {
                         .shuffled()
 
                     MediaId.OFFLINE -> db
-                        .songsWithContentLength()
+                        .offlineSongs()
                         .first()
                         .filter { song ->
-                            song.contentLength?.let {
-                                cache.isCached(song.song.id, 0, it)
-                            } == true
+                            isOnlineDownloadCached(offlineCache, song.song.id, song.contentLength) ||
+                                    isOnlineDownloadCached(cache, song.song.id, song.contentLength)
                         }
-                        .map(SongWithContentLength::song)
+                        .map { it.song }
                         .shuffled()
 
                     MediaId.PLAYLISTS -> data

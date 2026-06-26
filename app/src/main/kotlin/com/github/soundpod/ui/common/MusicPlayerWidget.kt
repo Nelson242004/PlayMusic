@@ -220,6 +220,6 @@ class ToggleRepeatAction : ActionCallback {
 
 class ToggleShuffleAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-
+        context.sendBroadcast(Intent("com.github.soundpod.shuffle").setPackage(context.packageName))
     }
 }

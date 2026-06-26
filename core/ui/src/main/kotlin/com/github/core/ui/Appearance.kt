@@ -48,6 +48,7 @@ fun appearance(
     darkness: Darkness,
     materialAccentColor: Color?,
     sampleBitmap: Bitmap?,
+    presetAccentColor: Color? = null,
     fontFamily: BuiltInFontFamily,
     applyFontPadding: Boolean,
     thumbnailRoundness: Dp,
@@ -62,14 +63,16 @@ fun appearance(
         darkness,
         isDark,
         materialAccentColor,
-        sampleBitmap
+        sampleBitmap,
+        presetAccentColor
     ) {
         colorPaletteOf(
             source = source,
             darkness = darkness,
             isDark = isDark,
             materialAccentColor = materialAccentColor,
-            sampleBitmap = sampleBitmap
+            sampleBitmap = sampleBitmap,
+            presetAccentColor = presetAccentColor
         )
     }
 

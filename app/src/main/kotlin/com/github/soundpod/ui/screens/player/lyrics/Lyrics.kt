@@ -21,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -62,7 +61,6 @@ import com.github.soundpod.models.Lyrics
 import com.github.soundpod.query
 import com.github.soundpod.ui.components.Menu
 import com.github.soundpod.ui.components.MenuEntry
-import com.github.soundpod.ui.components.TextFieldDialog
 import com.github.soundpod.ui.components.TextPlaceholder
 import com.github.soundpod.ui.styling.Dimensions
 import com.github.soundpod.ui.styling.onOverlay
@@ -100,10 +98,6 @@ fun OldLyrics(
         val currentView = LocalView.current
 
         var isShowingSynchronizedLyrics by rememberPreference(isShowingSynchronizedLyricsKey, false)
-
-        var isEditing by remember(mediaId, isShowingSynchronizedLyrics) {
-            mutableStateOf(false)
-        }
 
         var lyrics by remember {
             mutableStateOf<Lyrics?>(null)
@@ -163,30 +157,6 @@ fun OldLyrics(
                     }
                 }
             }
-        }
-
-        if (isEditing) {
-            TextFieldDialog(
-                title = stringResource(id = R.string.edit_lyrics),
-                hintText = stringResource(id = R.string.enter_lyrics),
-                initialTextInput = text ?: "",
-                singleLine = false,
-                maxLines = 10,
-                isTextInputValid = { true },
-                onDismiss = { isEditing = false },
-                onDone = {
-                    query {
-                        ensureSongInserted()
-                        db.upsert(
-                            Lyrics(
-                                songId = mediaId,
-                                fixed = if (isShowingSynchronizedLyrics) lyrics?.fixed else it,
-                                synced = if (isShowingSynchronizedLyrics) it else lyrics?.synced,
-                            )
-                        )
-                    }
-                }
-            )
         }
 
         if (isShowingSynchronizedLyrics) {
@@ -355,15 +325,6 @@ fun OldLyrics(
                                     menuState.hide()
                                     isShowingSynchronizedLyrics =
                                         !isShowingSynchronizedLyrics
-                                }
-                            )
-
-                            MenuEntry(
-                                icon = Icons.Outlined.Edit,
-                                text = stringResource(id = R.string.edit_lyrics),
-                                onClick = {
-                                    menuState.hide()
-                                    isEditing = true
                                 }
                             )
 

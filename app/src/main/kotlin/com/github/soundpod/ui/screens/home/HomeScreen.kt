@@ -55,7 +55,7 @@ fun HomeScreen(
     SettingsScreenLayout(
         title = {
             Text(
-                text = "SoundPod",
+                text = stringResource(id = R.string.app_name),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = colorPalette.accent
@@ -90,7 +90,7 @@ fun HomeScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.Settings,
-                    contentDescription = "Settings",
+                    contentDescription = stringResource(id = R.string.settings),
                     tint = colorPalette.text
                 )
             }

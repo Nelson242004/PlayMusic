@@ -47,9 +47,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import com.github.innertube.Innertube
 import com.github.innertube.requests.searchSuggestions
+import com.github.soundpod.R
 import com.github.soundpod.db
 import com.github.soundpod.models.SearchQuery
 import com.github.soundpod.query
+import com.github.soundpod.ui.components.StateMessage
 import com.github.soundpod.ui.styling.Dimensions
 import com.github.soundpod.utils.pauseSearchHistoryKey
 import com.github.soundpod.utils.preferences
@@ -214,10 +216,9 @@ fun SearchScreen(
                             Box(
                                 modifier = Modifier.fillMaxSize()
                             ) {
-                                Text(
-                                    text = "An error has occurred.",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    textAlign = TextAlign.Center,
+                                StateMessage(
+                                    title = R.string.search_suggestions_error,
+                                    description = R.string.search_suggestions_error_description,
                                     modifier = Modifier
                                         .align(Alignment.Center)
                                         .alpha(Dimensions.MEDIUMOPACITY)

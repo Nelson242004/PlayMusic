@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.github.soundpod.R
 import com.github.soundpod.enums.SortOrder
 import com.github.soundpod.models.SortBy
 
@@ -70,12 +71,12 @@ fun <T : SortBy> SortingHeader(
             onClick = { toggleSortOrder(!sortOrder) },
             modifier = Modifier.graphicsLayer { rotationZ = sortOrderIconRotation }
         ) {
-            Icon(
-                imageVector = Icons.Outlined.ArrowDownward,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.primary
-            )
+                Icon(
+                    imageVector = Icons.Outlined.ArrowDownward,
+                    contentDescription = stringResource(id = sortBy.text),
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.primary
+                )
         }
         Spacer(modifier = Modifier.weight(1F))
         if (itemCountText != null) {
@@ -98,7 +99,7 @@ fun <T : SortBy> SortingHeader(
             ) {
                 Icon(
                     imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "Play All",
+                    contentDescription = stringResource(id = R.string.play_all),
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(18.dp)
                 )
@@ -120,7 +121,7 @@ fun <T : SortBy> SortingHeader(
             ) {
                 Icon(
                     imageVector = Icons.Default.Shuffle,
-                    contentDescription = "Shuffle Play",
+                    contentDescription = stringResource(id = R.string.shuffle_play),
                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.size(16.dp)
                 )

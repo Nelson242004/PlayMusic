@@ -85,7 +85,7 @@ fun NewAlbumScreen(
             ) {
                 Icon(
                     imageVector = Icons.Default.Search,
-                    contentDescription = "Search",
+                    contentDescription = stringResource(id = R.string.search),
                     tint = colorPalette.text
                 )
             }

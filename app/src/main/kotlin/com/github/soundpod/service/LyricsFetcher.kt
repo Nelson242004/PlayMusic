@@ -11,11 +11,15 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 import android.database.sqlite.SQLiteConstraintException
+import com.github.kugou.KuGou
 
 object LyricsFetcher {
 
     suspend fun fetchLyrics(
-        mediaId: String
+        mediaId: String,
+        title: String? = null,
+        artist: String? = null,
+        durationMs: Long? = null
     ): Boolean = withContext(Dispatchers.IO) {
 
         // Fetch unsynced (fixed) lyrics from InnerTube
@@ -27,7 +31,11 @@ object LyricsFetcher {
 
         // Fetch synced lyrics from your GitHub repository
         val syncedDeferred = async {
-            fetchFromGitHub(mediaId)
+            fetchFromGitHub(mediaId) ?: fetchFromKuGou(
+                title = title,
+                artist = artist,
+                durationMs = durationMs
+            )
         }
 
         val fixedLyrics = fixedDeferred.await()
@@ -69,5 +77,20 @@ object LyricsFetcher {
         } catch (_: Exception) {
             null
         }
+    }
+
+    private suspend fun fetchFromKuGou(
+        title: String?,
+        artist: String?,
+        durationMs: Long?
+    ): String? {
+        if (title.isNullOrBlank()) return null
+        val durationSeconds = durationMs?.takeIf { it > 0 }?.div(1000) ?: return null
+
+        return KuGou.lyrics(
+            artist = artist.orEmpty(),
+            title = title,
+            duration = durationSeconds
+        )?.getOrNull()?.value?.takeIf { it.isNotBlank() }
     }
 }

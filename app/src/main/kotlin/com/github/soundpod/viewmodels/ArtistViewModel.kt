@@ -20,6 +20,16 @@ class ArtistViewModel : ViewModel() {
     var artistPage: Innertube.ArtistPage? by mutableStateOf(null)
 
     suspend fun loadArtist(browseId: String, tabIndex: Int) {
+        if (browseId.startsWith("local_artist_")) {
+            db.artist(browseId)
+                .distinctUntilChanged()
+                .collect { currentArtist ->
+                    artist = currentArtist
+                    artistPage = null
+                }
+            return
+        }
+
         db
             .artist(browseId)
             .combine(snapshotFlow { tabIndex }.map { it != 4 }) { artist, mustFetch -> artist to mustFetch }

@@ -3,16 +3,20 @@ package com.github.soundpod.ui.screens.home
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Album
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -21,6 +25,7 @@ import com.github.soundpod.R
 import com.github.soundpod.enums.AlbumSortBy
 import com.github.soundpod.enums.SortOrder
 import com.github.soundpod.models.Album
+import com.github.soundpod.ui.components.EmptyState
 import com.github.soundpod.ui.components.SortingHeader
 import com.github.soundpod.ui.items.LocalAlbumItem
 import com.github.soundpod.utils.albumSortByKey
@@ -47,6 +52,20 @@ fun HomeAlbums(
             sortOrder = sortOrder
         )
     }
+    if (viewModel.items.isEmpty()) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            EmptyState(
+                icon = Icons.Outlined.Album,
+                title = R.string.no_albums_title,
+                description = R.string.no_albums_description
+            )
+        }
+        return
+    }
+
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 150.dp),
             contentPadding = PaddingValues(

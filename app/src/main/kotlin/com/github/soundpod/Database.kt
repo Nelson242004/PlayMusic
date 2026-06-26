@@ -43,6 +43,8 @@ import com.github.soundpod.models.Event
 import com.github.soundpod.models.Format
 import com.github.soundpod.models.Info
 import com.github.soundpod.models.Lyrics
+import com.github.soundpod.models.LyricsTranslation
+import com.github.soundpod.models.OfflineDownload
 import com.github.soundpod.models.Playlist
 import com.github.soundpod.models.PlaylistPreview
 import com.github.soundpod.models.PlaylistWithSongs
@@ -53,7 +55,9 @@ import com.github.soundpod.models.SongAlbumMap
 import com.github.soundpod.models.SongArtistMap
 import com.github.soundpod.models.SongPlaylistMap
 import com.github.soundpod.models.SongWithContentLength
+import com.github.soundpod.models.SongWithOfflineDownload
 import com.github.soundpod.models.SortedSongPlaylistMap
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -207,14 +211,26 @@ interface Database {
     @Query("SELECT likedAt FROM Song WHERE id = :songId")
     fun likedAt(songId: String): Flow<Long?>
 
+    @Query("SELECT * FROM Format WHERE songId = :songId")
+    fun formatOnce(songId: String): Format?
+
     @Query("UPDATE Song SET likedAt = :likedAt WHERE id = :songId")
     fun like(songId: String, likedAt: Long?): Int
 
     @Query("UPDATE Song SET durationText = :durationText WHERE id = :songId")
     fun updateDurationText(songId: String, durationText: String): Int
 
+    @Query("DELETE FROM Song WHERE id IN (:songIds)")
+    fun deleteSongs(songIds: List<String>)
+
     @Query("SELECT * FROM Lyrics WHERE songId = :songId")
     fun lyrics(songId: String): Flow<Lyrics?>
+
+    @Query("SELECT * FROM LyricsTranslation WHERE songId = :songId AND languageCode = :languageCode")
+    fun lyricsTranslation(songId: String, languageCode: String): Flow<LyricsTranslation?>
+
+    @Query("SELECT * FROM LyricsTranslation WHERE songId = :songId AND languageCode = :languageCode")
+    fun lyricsTranslationOnce(songId: String, languageCode: String): LyricsTranslation?
 
     @Query("SELECT * FROM Artist WHERE id = :id")
     fun artist(id: String): Flow<Artist?>
@@ -225,10 +241,10 @@ interface Database {
     @Query("SELECT * FROM Artist WHERE bookmarkedAt IS NOT NULL ORDER BY name ASC")
     fun artistsByNameAsc(): Flow<List<Artist>>
 
-    @Query("SELECT * FROM Artist WHERE bookmarkedAt IS NOT NULL ORDER BY bookmarkedAt DESC")
+    @Query("SELECT * FROM Artist WHERE bookmarkedAt IS NOT NULL ORDER BY ROWID DESC")
     fun artistsByRowIdDesc(): Flow<List<Artist>>
 
-    @Query("SELECT * FROM Artist WHERE bookmarkedAt IS NOT NULL ORDER BY bookmarkedAt ASC")
+    @Query("SELECT * FROM Artist WHERE bookmarkedAt IS NOT NULL ORDER BY ROWID ASC")
     fun artistsByRowIdAsc(): Flow<List<Artist>>
 
     fun artists(sortBy: ArtistSortBy, sortOrder: SortOrder): Flow<List<Artist>> {
@@ -352,7 +368,7 @@ interface Database {
     fun playlistThumbnailUrls(id: Long): Flow<List<String>>
 
     @Transaction
-    @Query("SELECT * FROM Song JOIN SongArtistMap ON Song.id = SongArtistMap.songId WHERE SongArtistMap.artistId = :artistId AND totalPlayTimeMs > 0 ORDER BY Song.ROWID DESC")
+    @Query("SELECT * FROM Song JOIN SongArtistMap ON Song.id = SongArtistMap.songId WHERE SongArtistMap.artistId = :artistId ORDER BY Song.ROWID DESC")
     @RewriteQueriesToDropUnusedColumns
     fun artistSongs(artistId: String): Flow<List<Song>>
 
@@ -360,8 +376,18 @@ interface Database {
     fun format(songId: String): Flow<Format?>
 
     @Transaction
-    @Query("SELECT Song.*, contentLength FROM Song JOIN Format ON id = songId WHERE contentLength IS NOT NULL AND totalPlayTimeMs > 0 ORDER BY Song.ROWID DESC")
+    @Query("SELECT Song.*, contentLength FROM Song JOIN Format ON id = songId WHERE contentLength IS NOT NULL ORDER BY Song.ROWID DESC")
     fun songsWithContentLength(): Flow<List<SongWithContentLength>>
+
+    @Query("SELECT * FROM OfflineDownload WHERE songId = :songId")
+    fun offlineDownload(songId: String): Flow<OfflineDownload?>
+
+    @Query("SELECT * FROM OfflineDownload WHERE songId = :songId")
+    fun offlineDownloadOnce(songId: String): OfflineDownload?
+
+    @Transaction
+    @Query("SELECT Song.*, OfflineDownload.contentLength, OfflineDownload.bytesDownloaded, OfflineDownload.downloadedAt FROM OfflineDownload JOIN Song ON Song.id = OfflineDownload.songId ORDER BY OfflineDownload.downloadedAt DESC")
+    fun offlineSongs(): Flow<List<SongWithOfflineDownload>>
 
     @Query("""
         UPDATE SongPlaylistMap SET position = 
@@ -385,6 +411,9 @@ interface Database {
 
     @Query("SELECT * FROM Song WHERE title LIKE :query OR artistsText LIKE :query")
     fun search(query: String): Flow<List<Song>>
+
+    @Query("SELECT * FROM Song WHERE id = :id")
+    fun songOnce(id: String): Song?
 
     @Query("SELECT albumId AS id, NULL AS name FROM SongAlbumMap WHERE songId = :songId")
     fun songAlbumInfo(songId: String): Info?
@@ -451,6 +480,9 @@ interface Database {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun insert(song: Song): Long
 
+    @Upsert
+    fun upsert(song: Song)
+
     @Insert(onConflict = OnConflictStrategy.ABORT)
     fun insert(queuedMediaItems: List<QueuedMediaItem>)
 
@@ -465,15 +497,24 @@ interface Database {
 
     @Transaction
     fun insert(mediaItem: MediaItem, block: (Song) -> Song = { it }) {
-        val song = Song(
+        val incomingSong = Song(
             id = mediaItem.mediaId,
             title = mediaItem.mediaMetadata.title!!.toString(),
             artistsText = com.github.innertube.Innertube.Info.cleanName(mediaItem.mediaMetadata.artist?.toString()),
             durationText = mediaItem.mediaMetadata.extras?.getString("durationText"),
             thumbnailUrl = mediaItem.mediaMetadata.artworkUri?.toString()
-        ).let(block).also { songInstance ->
-            if (insert(songInstance) == -1L) return
-        }
+        ).let(block)
+
+        val song = songOnce(incomingSong.id)
+            ?.copy(
+                title = incomingSong.title,
+                artistsText = incomingSong.artistsText,
+                durationText = incomingSong.durationText,
+                thumbnailUrl = incomingSong.thumbnailUrl
+            )
+            ?: incomingSong
+
+        upsert(song)
 
         mediaItem.mediaMetadata.extras?.getString("albumId")?.let { albumId ->
             insert(
@@ -496,6 +537,25 @@ interface Database {
                 }
             }
         }
+
+        if (song.id.startsWith("content://") || song.id.startsWith("file://")) {
+            song.artistsText
+                ?.split("•", ",", ";", "/")
+                ?.map { it.trim() }
+                ?.filter { it.isNotBlank() && !it.equals("<unknown>", ignoreCase = true) }
+                ?.forEach { artistName ->
+                    val artistId = localArtistId(artistName)
+                    insert(
+                        listOf(Artist(id = artistId, name = artistName)),
+                        listOf(SongArtistMap(songId = song.id, artistId = artistId))
+                    )
+                }
+        }
+    }
+
+    private fun localArtistId(name: String): String {
+        val normalized = name.trim().lowercase(Locale.ROOT)
+        return "local_artist_${normalized.hashCode().toUInt().toString(16)}"
     }
 
     @Transaction
@@ -522,10 +582,10 @@ interface Database {
     fun clearFavorites()
 
     //Offline Database Logic
-    @Query("DELETE FROM Format WHERE songId IN (:songIds)")
+    @Query("DELETE FROM OfflineDownload WHERE songId IN (:songIds)")
     fun removeOffline(songIds: List<String>)
 
-    @Query("DELETE FROM Format")
+    @Query("DELETE FROM OfflineDownload")
     fun clearOfflineAll()
 
 
@@ -540,6 +600,12 @@ interface Database {
 
     @Upsert
     fun upsert(lyrics: Lyrics)
+
+    @Upsert
+    fun upsert(offlineDownload: OfflineDownload)
+
+    @Upsert
+    fun upsert(lyricsTranslation: LyricsTranslation)
 
     @Upsert
     fun upsert(album: Album, songAlbumMaps: List<SongAlbumMap>)
@@ -571,10 +637,11 @@ interface Database {
     entities = [
         Song::class, SongPlaylistMap::class, Playlist::class, Artist::class,
         SongArtistMap::class, Album::class, SongAlbumMap::class, SearchQuery::class,
-        QueuedMediaItem::class, Format::class, Event::class, Lyrics::class
+        QueuedMediaItem::class, Format::class, Event::class, Lyrics::class,
+        LyricsTranslation::class, OfflineDownload::class
     ],
     views = [SortedSongPlaylistMap::class],
-    version = 25,
+    version = 27,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -596,6 +663,7 @@ interface Database {
         AutoMigration(from = 20, to = 21, spec = DatabaseInitializer.From20To21Migration::class),
         AutoMigration(from = 21, to = 22, spec = DatabaseInitializer.From21To22Migration::class),
         AutoMigration(from = 24, to = 25),
+        AutoMigration(from = 25, to = 26),
     ],
 )
 @TypeConverters(Converters::class)
@@ -619,7 +687,8 @@ abstract class DatabaseInitializer : RoomDatabase() {
                         From10To11Migration(),
                         From14To15Migration(),
                         From22To23Migration(),
-                        From23To24Migration()
+                        From23To24Migration(),
+                        From26To27Migration()
                     )
                     .build()
                     .also { INSTANCE = it }
@@ -762,6 +831,31 @@ abstract class DatabaseInitializer : RoomDatabase() {
                     db.execSQL("ALTER TABLE Album ADD COLUMN artistId TEXT DEFAULT NULL")
                 }
             }
+        }
+    }
+
+    class From26To27Migration : Migration(26, 27) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `OfflineDownload` (
+                    `songId` TEXT NOT NULL,
+                    `contentLength` INTEGER NOT NULL,
+                    `bytesDownloaded` INTEGER NOT NULL,
+                    `downloadedAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`songId`),
+                    FOREIGN KEY(`songId`) REFERENCES `Song`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO OfflineDownload(songId, contentLength, bytesDownloaded, downloadedAt)
+                SELECT songId, contentLength, contentLength, 0
+                FROM Format
+                WHERE contentLength IS NOT NULL AND contentLength > 0
+                """.trimIndent()
+            )
         }
     }
 }

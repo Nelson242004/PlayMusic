@@ -45,9 +45,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.github.core.ui.LocalAppearance
+import com.github.soundpod.R
 import com.github.soundpod.models.LocalMenuState
 import com.github.soundpod.ui.components.CircleDragHandle
 import com.github.soundpod.ui.components.MusicBars
@@ -255,7 +257,7 @@ fun PlaylistOverlay(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.MoreVert,
-                                                contentDescription = "Menu",
+                                                contentDescription = stringResource(id = R.string.menu),
                                                 tint = colorPalette.text
                                             )
                                         }

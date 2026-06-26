@@ -1,6 +1,7 @@
 package com.github.soundpod.ui.styling
 
 import android.os.Build
+import android.graphics.Bitmap
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -53,19 +54,24 @@ fun AppTheme(
     useMaterialNeutral: Boolean = false,
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = false,
+    colorSource: ColorSource = ColorSource.Default,
+    darkness: Darkness = if (usePureBlack) Darkness.AMOLED else Darkness.Normal,
+    presetAccentColor: Color? = null,
+    sampleBitmap: Bitmap? = null,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
 
+    val useMaterialYou = colorSource == ColorSource.MaterialYou || dynamicColor
     val baseColorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+        useMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
 
         useMaterialNeutral && darkTheme -> MaterialDarkScheme
         useMaterialNeutral && !darkTheme -> MaterialLightScheme
 
-        usePureBlack && darkTheme -> PureBlackColorScheme
+        (usePureBlack || darkness != Darkness.Normal) && darkTheme -> PureBlackColorScheme
 
         darkTheme -> PureBlackColorScheme
         else -> OffsetWhiteColorScheme
@@ -78,19 +84,38 @@ fun AppTheme(
     }
 
     val appearance = appearance(
-        source = if (materialAccentColor != null) ColorSource.MaterialYou else ColorSource.Default,
+        source = when {
+            colorSource == ColorSource.MaterialYou && materialAccentColor == null -> ColorSource.Default
+            else -> colorSource
+        },
         mode = if (darkTheme) ColorMode.Dark else ColorMode.Light,
-        darkness = if (usePureBlack && darkTheme) Darkness.AMOLED else Darkness.Normal,
+        darkness = darkness,
         materialAccentColor = materialAccentColor,
-        sampleBitmap = null,
+        sampleBitmap = sampleBitmap,
+        presetAccentColor = presetAccentColor,
         fontFamily = System,
         applyFontPadding = true,
         thumbnailRoundness = 8.dp
     )
 
+    val colorScheme = baseColorScheme.copy(
+        primary = appearance.colorPalette.accent,
+        onPrimary = appearance.colorPalette.onAccent,
+        primaryContainer = appearance.colorPalette.accent.copy(alpha = if (darkTheme) 0.28f else 0.18f),
+        onPrimaryContainer = appearance.colorPalette.text,
+        secondary = appearance.colorPalette.accent,
+        onSecondary = appearance.colorPalette.onAccent,
+        background = appearance.colorPalette.background0,
+        onBackground = appearance.colorPalette.text,
+        surface = appearance.colorPalette.background0,
+        onSurface = appearance.colorPalette.text,
+        surfaceVariant = appearance.colorPalette.background2,
+        onSurfaceVariant = appearance.colorPalette.textSecondary
+    )
+
     CompositionLocalProvider(LocalAppearance provides appearance) {
         MaterialTheme(
-            colorScheme = baseColorScheme,
+            colorScheme = colorScheme,
             typography = Typography,
             content = content
         )

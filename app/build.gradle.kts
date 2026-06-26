@@ -38,7 +38,7 @@ extensions.configure<ApplicationExtension>("android") {
         }
         create("github") {
             dimension = "store"
-            buildConfigField("boolean", "ENABLE_UPDATER", "true")
+            buildConfigField("boolean", "ENABLE_UPDATER", "false")
         }
     }
 
@@ -128,6 +128,8 @@ dependencies {
     implementation(libs.media)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
+    implementation(libs.mlkit.language.id)
+    implementation(libs.mlkit.translate)
     implementation(libs.reorderable)
     implementation(libs.room)
     implementation(libs.swipe)

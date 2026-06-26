@@ -3,20 +3,17 @@ package com.github.soundpod.ui.screens.builtinplaylist
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
+import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.Shuffle
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,9 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.github.soundpod.LocalPlayerPadding
 import com.github.soundpod.LocalPlayerServiceBinder
 import com.github.soundpod.R
@@ -36,8 +31,8 @@ import com.github.soundpod.enums.BuiltInPlaylist
 import com.github.soundpod.models.ActionInfo
 import com.github.soundpod.models.LocalMenuState
 import com.github.soundpod.models.Song
-import com.github.soundpod.models.SongWithContentLength
 import com.github.soundpod.ui.components.CoverScaffold
+import com.github.soundpod.ui.components.EmptyState
 import com.github.soundpod.ui.components.InHistoryMediaItemMenu
 import com.github.soundpod.ui.components.NonQueuedMediaItemMenu
 import com.github.soundpod.ui.components.SwipeToActionBox
@@ -70,14 +65,10 @@ fun BuiltInPlaylistSongs(
             BuiltInPlaylist.Favorites -> db.favorites()
 
             BuiltInPlaylist.Offline -> db
-                .songsWithContentLength()
+                .offlineSongs()
                 .flowOn(Dispatchers.IO)
                 .map { songs ->
-                    songs.filter { song ->
-                        song.contentLength?.let {
-                            binder?.cache?.isCached(song.song.id, 0, song.contentLength)
-                        } ?: false
-                    }.map(SongWithContentLength::song)
+                    songs.map { it.song }
                 }
         }.collect { songs = it }
     }
@@ -165,25 +156,18 @@ fun BuiltInPlaylistSongs(
             }
         }
 
-        if (songs.isEmpty() && builtInPlaylist == BuiltInPlaylist.Favorites) {
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                AsyncImage(
-                    model = "file:///android_asset/img/A3.webp",
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(280.dp)
-                )
-
-                Text(
-                    text = "No favorite songs yet",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.padding(top = 16.dp)
-                )
-            }
+        if (songs.isEmpty()) {
+            EmptyState(
+                icon = when (builtInPlaylist) {
+                    BuiltInPlaylist.Favorites -> Icons.Default.Favorite
+                    BuiltInPlaylist.Offline -> Icons.Default.DownloadForOffline
+                },
+                title = when (builtInPlaylist) {
+                    BuiltInPlaylist.Favorites -> R.string.no_favorite_songs
+                    BuiltInPlaylist.Offline -> R.string.no_downloaded_songs
+                },
+                modifier = Modifier.align(Alignment.Center)
+            )
         }
     }
 }

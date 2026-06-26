@@ -38,14 +38,14 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.SoundPod"
+        android:theme="@style/Theme.PlayMusic"
         tools:targetApi="37">
 
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.SoundPod">
+            android:theme="@style/Theme.PlayMusic">
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -104,7 +104,7 @@
             android:name=".SettingsActivity"
             android:exported="false"
             android:label="@string/settings"
-            android:theme="@style/Theme.SoundPod.Settings" />
+            android:theme="@style/Theme.PlayMusic.Settings" />
 
         <service
             android:name=".service.PlayerService"

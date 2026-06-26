@@ -54,6 +54,7 @@ fun MiniPlayerContent(
     var nullableMediaItem by remember {
         mutableStateOf(player.currentMediaItem, neverEqualPolicy())
     }
+    val mediaItem = nullableMediaItem ?: return
 
     var position by remember { mutableLongStateOf(player.currentPosition) }
     var duration by remember { mutableLongStateOf(player.duration) }
@@ -108,7 +109,7 @@ fun MiniPlayerContent(
             headlineContent = {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = nullableMediaItem?.mediaMetadata?.title?.toString() ?: "SoundPod",
+                        text = mediaItem.mediaMetadata.title?.toString().orEmpty(),
                         modifier = Modifier.basicMarquee(),
                         maxLines = 1,
                         overflow = TextOverflow.Clip,
@@ -119,7 +120,7 @@ fun MiniPlayerContent(
             supportingContent = {
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = nullableMediaItem?.mediaMetadata?.artist?.toString() ?: "Not playing",
+                        text = mediaItem.mediaMetadata.artist?.toString().orEmpty(),
                         modifier = Modifier.basicMarquee(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -139,7 +140,12 @@ fun MiniPlayerContent(
                                 player.pause()
                             } else {
                                 when (player.playbackState) {
-                                    Player.STATE_IDLE -> player.prepare()
+                                    Player.STATE_IDLE -> {
+                                        if (player.playerError != null && player.currentMediaItem != null) {
+                                            player.seekTo(player.currentMediaItemIndex, player.currentPosition.coerceAtLeast(0L))
+                                        }
+                                        player.prepare()
+                                    }
                                     Player.STATE_ENDED -> player.seekToDefaultPosition(0)
                                     Player.STATE_BUFFERING,
                                     Player.STATE_READY -> {}

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -65,6 +66,7 @@ import com.github.soundpod.db
 import com.github.soundpod.models.SearchQuery
 import com.github.soundpod.query
 import com.github.soundpod.ui.appearance.LoadingAnimation
+import com.github.soundpod.ui.components.EmptyState
 import com.github.soundpod.ui.components.SettingsCard
 import com.github.soundpod.ui.components.SettingsScreenLayout
 import com.github.soundpod.ui.navigation.Routes
@@ -209,7 +211,7 @@ fun NewSearchLayout(
                     IconButton(onClick = { launchVoiceSearch() }) {
                         Icon(
                             imageVector = Icons.Outlined.Mic,
-                            contentDescription = "Voice Search",
+                            contentDescription = stringResource(id = R.string.voice_search),
                             tint = colorPalette.text
                         )
                     }
@@ -224,7 +226,7 @@ fun NewSearchLayout(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Clear,
-                            contentDescription = "Clear Search",
+                            contentDescription = stringResource(id = R.string.clear_search),
                             tint = colorPalette.text
                         )
                     }
@@ -301,7 +303,7 @@ fun NewSearchLayout(
                 }
 
                 else -> {
-                    EmptySearchPlaceholder(color = colorPalette.text)
+                    EmptySearchPlaceholder()
                 }
             }
         }
@@ -368,7 +370,11 @@ private fun HistorySection(
                             onClick = { onDeleteClick(item) },
                             modifier = Modifier.size(28.dp)
                         ) {
-                            Icon(Icons.Outlined.Clear, "Delete", tint = colorPalette.text)
+                            Icon(
+                                imageVector = Icons.Outlined.Clear,
+                                contentDescription = stringResource(id = R.string.delete),
+                                tint = colorPalette.text
+                            )
                         }
                     }
                 }
@@ -387,12 +393,12 @@ private fun HistorySection(
 }
 
 @Composable
-private fun EmptySearchPlaceholder(color: androidx.compose.ui.graphics.Color) {
+private fun EmptySearchPlaceholder() {
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(
-            text = stringResource(R.string.no_search_history),
-            style = typography.titleMedium.copy(color = color, fontSize = 20.sp),
-            textAlign = TextAlign.Center
+        EmptyState(
+            icon = Icons.Outlined.Search,
+            title = R.string.no_search_history,
+            description = R.string.no_search_history_description
         )
     }
 }

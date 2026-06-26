@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.github.core.ui.LocalAppearance
@@ -94,7 +95,7 @@ fun PlaylistHeader(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = "Select All",
+                            contentDescription = stringResource(id = R.string.select_all),
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(14.dp)
                         )
@@ -108,13 +109,13 @@ fun PlaylistHeader(
                     .clip(CircleShape)
                     .background(colorPalette.glass)
                     .clickable {
-                        Toast.makeText(ctx, "Function not setup yet", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, R.string.feature_not_available, Toast.LENGTH_SHORT).show()
                     },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.add),
-                    contentDescription = "add",
+                    contentDescription = stringResource(id = R.string.add),
                     tint = colorPalette.text,
                     modifier = Modifier.size(22.dp)
                 )

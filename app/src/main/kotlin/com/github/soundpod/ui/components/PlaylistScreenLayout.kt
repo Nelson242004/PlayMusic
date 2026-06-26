@@ -46,6 +46,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -197,7 +198,7 @@ fun PlaylistScreenLayout(
                     IconButton(onClick = onBackClick) {
                         Icon(
                             painter = painterResource(backIcon),
-                            contentDescription = "Back",
+                            contentDescription = stringResource(id = R.string.back),
                             modifier = Modifier.size(18.dp),
                             tint = colorPalette.text
                         )
@@ -220,7 +221,7 @@ fun PlaylistScreenLayout(
                         IconButton(onClick = { showDropDown = true }) {
                             Icon(
                                 imageVector = Icons.Default.MoreVert,
-                                contentDescription = "More Options",
+                                contentDescription = stringResource(id = R.string.more_options),
                                 tint = colorPalette.text,
                                 modifier = Modifier.size(24.dp)
                             )

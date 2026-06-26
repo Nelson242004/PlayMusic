@@ -19,6 +19,7 @@ enum class ColorSource {
     Default,
     Dynamic,
     MaterialYou,
+    Preset,
 }
 
 enum class ColorMode {

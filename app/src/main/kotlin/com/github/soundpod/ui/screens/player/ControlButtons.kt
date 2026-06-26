@@ -5,7 +5,6 @@ package com.github.soundpod.ui.screens.player
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.media.audiofx.AudioEffect
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
@@ -41,6 +40,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -87,6 +89,7 @@ import com.github.soundpod.enums.PlayerLayout
 import com.github.soundpod.enums.ProgressBar
 import com.github.soundpod.models.Song
 import com.github.soundpod.query
+import com.github.soundpod.service.OfflineDownloadStatus
 import com.github.soundpod.ui.components.CustomDropdownMenu
 import com.github.soundpod.ui.screens.player.seekbar.PaperBoatAnimation
 import com.github.soundpod.ui.screens.player.seekbar.SeekBar
@@ -95,12 +98,14 @@ import com.github.soundpod.ui.styling.Dimensions
 import com.github.soundpod.utils.forceSeekToNext
 import com.github.soundpod.utils.forceSeekToPrevious
 import com.github.soundpod.utils.formatAsDuration
+import com.github.soundpod.utils.isLocalMediaId
+import com.github.soundpod.utils.isOnlineDownloadCached
 import com.github.soundpod.utils.playerlayout
 import com.github.soundpod.utils.queueLoopEnabledKey
 import com.github.soundpod.utils.rememberPreference
-import com.github.soundpod.utils.shuffleQueue
 import com.github.soundpod.utils.toast
 import com.github.soundpod.utils.trackLoopEnabledKey
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.PI
 import kotlin.math.cos
@@ -372,10 +377,26 @@ fun PlayerMiddleControl(
     onTogglePlaylist: (Boolean) -> Unit,
     mediaId: String
 ) {
-    val ctx = LocalContext.current
     val binder = LocalPlayerServiceBinder.current
     val (colorPalette) = LocalAppearance.current
     var likedAt by rememberSaveable { mutableStateOf<Long?>(null) }
+    val offlineDownloadStates by (binder?.offlineDownloadStates
+        ?: kotlinx.coroutines.flow.flowOf(emptyMap())).collectAsState(initial = emptyMap())
+    val offlineDownload by remember(mediaId) {
+        db.offlineDownload(mediaId)
+    }.collectAsState(initial = null, context = Dispatchers.IO)
+    val currentMediaItem = binder?.player?.currentMediaItem?.takeIf { it.mediaId == mediaId }
+    val offlineStatus = offlineDownloadStates[mediaId]
+    val isLocalMedia = mediaId.isLocalMediaId()
+    val cachedOfflineDownload = offlineDownload?.let {
+        binder?.offlineCache?.let { cache -> isOnlineDownloadCached(cache, mediaId, it.contentLength) } == true ||
+                binder?.cache?.let { cache -> isOnlineDownloadCached(cache, mediaId, it.contentLength) } == true
+    } == true
+    val isDownloaded = isLocalMedia ||
+            offlineStatus == OfflineDownloadStatus.Downloaded ||
+            cachedOfflineDownload
+    val isDownloading = offlineStatus is OfflineDownloadStatus.Downloading
+    val isMissingOfflineDownload = offlineDownload != null && !cachedOfflineDownload && !isDownloading
 
     LaunchedEffect(mediaId) {
         db.likedAt(mediaId).distinctUntilChanged().collect { likedAt = it }
@@ -392,7 +413,7 @@ fun PlayerMiddleControl(
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.playlist),
-                contentDescription = "Playlist",
+                contentDescription = stringResource(id = R.string.queue),
                 tint = colorPalette.iconColor,
                 modifier = Modifier.size(24.dp)
             )
@@ -418,7 +439,7 @@ fun PlayerMiddleControl(
         ) {
             Icon(
                 painter = painterResource(id = if (likedAt == null) R.drawable.heart_outline else R.drawable.heart),
-                contentDescription = "Like",
+                contentDescription = stringResource(id = R.string.like),
                 tint = (if (likedAt == null) colorPalette.iconColor else colorPalette.favoritesIcon),
                 modifier = Modifier.size(24.dp)
             )
@@ -426,15 +447,76 @@ fun PlayerMiddleControl(
 
         AnimatedIconButton(
             onClick = {
-                Toast.makeText(ctx, "Function not setup yet", Toast.LENGTH_SHORT).show()
+                when {
+                    isDownloading -> Unit
+                    isLocalMedia -> Unit
+                    isDownloaded -> binder?.removeOffline(mediaId)
+                    currentMediaItem != null -> binder.downloadOffline(currentMediaItem)
+                }
             },
+            enabled = !isLocalMedia && !isDownloading && (currentMediaItem != null || isDownloaded)
         ) {
-            Icon(
-                painter = painterResource(id = R.drawable.add),
-                contentDescription = "Add",
-                tint = colorPalette.iconColor,
-                modifier = Modifier.size(28.dp)
+            val contentDescription = stringResource(
+                id = when {
+                    isDownloading -> R.string.downloading
+                    isLocalMedia -> R.string.downloaded
+                    isDownloaded -> R.string.remove_download
+                    offlineStatus == OfflineDownloadStatus.Error || isMissingOfflineDownload -> R.string.download_failed
+                    else -> R.string.download_for_offline
+                }
             )
+
+            Box(
+                modifier = Modifier.semantics { this.contentDescription = contentDescription },
+                contentAlignment = Alignment.Center
+            ) {
+                when {
+                    isDownloading -> {
+                        val progress = offlineStatus.progress
+                        if (progress != null) {
+                            CircularProgressIndicator(
+                                progress = { progress },
+                                modifier = Modifier.size(28.dp),
+                                color = colorPalette.iconColor,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(28.dp),
+                                color = colorPalette.iconColor,
+                                strokeWidth = 2.dp
+                            )
+                        }
+                    }
+
+                    isDownloaded -> {
+                        Icon(
+                            imageVector = Icons.Outlined.CheckCircle,
+                            contentDescription = null,
+                            tint = colorPalette.iconColor,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+
+                    offlineStatus == OfflineDownloadStatus.Error || isMissingOfflineDownload -> {
+                        Icon(
+                            imageVector = Icons.Outlined.ErrorOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+
+                    else -> {
+                        Icon(
+                            imageVector = Icons.Outlined.Download,
+                            contentDescription = null,
+                            tint = colorPalette.iconColor,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -455,11 +537,16 @@ fun PlayerControlBottom(
     var queueLoopEnabled by rememberPreference(queueLoopEnabledKey, defaultValue = false)
 
     var playbackState by remember { mutableIntStateOf(player.playbackState) }
+    var shuffleModeEnabled by remember { mutableStateOf(player.shuffleModeEnabled) }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 playbackState = state
+            }
+
+            override fun onShuffleModeEnabledChanged(shuffleModeEnabledChanged: Boolean) {
+                shuffleModeEnabled = shuffleModeEnabledChanged
             }
         }
         player.addListener(listener)
@@ -488,14 +575,15 @@ fun PlayerControlBottom(
         AnimatedIconButton(
             onClick = {
                 player.shuffleModeEnabled = !player.shuffleModeEnabled
-                player.shuffleQueue()
             }
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.shuffle),
-                contentDescription = "Shuffle",
+                contentDescription = stringResource(id = R.string.shuffle),
                 tint = colorPalette.iconColor,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier
+                    .alpha(if (shuffleModeEnabled) 1f else Dimensions.LOWOPACITY)
+                    .size(24.dp)
             )
         }
 
@@ -505,7 +593,7 @@ fun PlayerControlBottom(
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.fast_backward),
-                contentDescription = "Previous",
+                contentDescription = stringResource(id = R.string.previous),
                 tint = colorPalette.iconColor,
                 modifier = Modifier.size(18.dp)
             )
@@ -537,7 +625,7 @@ fun PlayerControlBottom(
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.fast_forward),
-                contentDescription = "Next",
+                contentDescription = stringResource(id = R.string.next),
                 tint = colorPalette.iconColor,
                 modifier = Modifier.size(18.dp)
             )
@@ -673,7 +761,7 @@ fun PlayerTopControl(
             Icon(
                 painter = painterResource(id = R.drawable.music_lyric),
                 tint = colorPalette.iconColor,
-                contentDescription = "music lyrics",
+                contentDescription = stringResource(id = R.string.lyrics),
                 modifier = Modifier
                     .size(22.dp)
             )
@@ -711,7 +799,7 @@ fun PlayerTopControl(
             IconButton(onClick = { showDropDown = true }) {
                 Icon(
                     imageVector = Icons.Default.MoreVert,
-                    contentDescription = "More Options",
+                    contentDescription = stringResource(id = R.string.more_options),
                     tint = colorPalette.text,
                     modifier = Modifier.size(24.dp)
                 )

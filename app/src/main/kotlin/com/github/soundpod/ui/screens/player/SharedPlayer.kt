@@ -136,8 +136,14 @@ fun SharedPlayer(
         val playerHeight = lerp(60.dp, exactScreenHeight, expandProgress).coerceAtLeast(0.dp)
 
         val cornerRadius = lerp(28.dp, 0.dp, expandProgress).coerceAtLeast(0.dp)
+        val hasPlayableMedia = showPlayer && hasMediaItems && player?.currentMediaItem != null
+        val contentPlayerPadding = if (hasPlayableMedia) {
+            60.dp + systemBottomPadding
+        } else {
+            systemBottomPadding
+        }
 
-        CompositionLocalProvider(value = LocalPlayerPadding provides (60.dp + systemBottomPadding)) {
+        CompositionLocalProvider(value = LocalPlayerPadding provides contentPlayerPadding) {
             Surface(
                 color = MaterialTheme.colorScheme.background,
                 modifier = Modifier
@@ -150,7 +156,7 @@ fun SharedPlayer(
             )
         }
 
-        if (showPlayer) {
+        if (hasPlayableMedia) {
             val dragGestureModifier = if (showPlaylist || showLyrics || !hasMediaItems) {
                 Modifier
             } else {
